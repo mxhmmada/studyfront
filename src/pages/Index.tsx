@@ -1,12 +1,52 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState } from 'react';
+import { Sidebar } from '@/components/Sidebar';
+import { PageEditor } from '@/components/PageEditor';
+import { EmptyState } from '@/components/EmptyState';
+import { usePages } from '@/hooks/usePages';
 
 const Index = () => {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  
+  const {
+    pages,
+    selectedPage,
+    selectedPageId,
+    isLoaded,
+    addPage,
+    updatePage,
+    deletePage,
+    selectPage,
+  } = usePages();
+
+  // Don't render until data is loaded from localStorage
+  if (!isLoaded) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
       </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen w-full bg-background">
+      <Sidebar
+        pages={pages}
+        selectedPageId={selectedPageId}
+        onSelectPage={selectPage}
+        onAddPage={addPage}
+        onDeletePage={deletePage}
+        isCollapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
+      />
+      
+      {selectedPage ? (
+        <PageEditor
+          page={selectedPage}
+          onUpdatePage={updatePage}
+        />
+      ) : (
+        <EmptyState onCreatePage={() => addPage()} />
+      )}
     </div>
   );
 };
