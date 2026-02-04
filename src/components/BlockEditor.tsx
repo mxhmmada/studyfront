@@ -1,9 +1,9 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef, createRef } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { Plus } from 'lucide-react';
 import { Page, Block } from '@/types/models';
 import { createNewBlock } from '@/utils/pageHelpers';
-import { BlockEditorItem, BlockTypeMenu } from './BlockEditorItem';
+import { BlockEditorItem, BlockEditorItemRef, BlockTypeMenu } from './BlockEditorItem';
 
 interface BlockEditorProps {
   page: Page;
@@ -12,6 +12,30 @@ interface BlockEditorProps {
 
 export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
   const [showAddMenu, setShowAddMenu] = useState(false);
+  const [focusIndex, setFocusIndex] = useState<number | null>(null);
+  const [focusAtEnd, setFocusAtEnd] = useState(false);
+  const blockRefs = useRef<Map<string, React.RefObject<BlockEditorItemRef>>>(new Map());
+
+  // Create or get ref for a block
+  const getBlockRef = (blockId: string) => {
+    if (!blockRefs.current.has(blockId)) {
+      blockRefs.current.set(blockId, createRef<BlockEditorItemRef>());
+    }
+    return blockRefs.current.get(blockId)!;
+  };
+
+  // Focus on newly created block
+  useEffect(() => {
+    if (focusIndex !== null && page.blocks[focusIndex]) {
+      const block = page.blocks[focusIndex];
+      const ref = blockRefs.current.get(block.id);
+      if (ref?.current) {
+        ref.current.focus(focusAtEnd);
+      }
+      setFocusIndex(null);
+      setFocusAtEnd(false);
+    }
+  }, [focusIndex, page.blocks, focusAtEnd]);
 
   // Handle paste for images
   useEffect(() => {
@@ -60,6 +84,7 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
   const addBlock = useCallback((type: Block['type'] = 'text', content = '') => {
     const newBlock = createNewBlock(type, content);
     onUpdatePage({ ...page, blocks: [...page.blocks, newBlock] });
+    setFocusIndex(page.blocks.length);
   }, [page, onUpdatePage]);
 
   const addBlockAfter = useCallback((index: number, type: Block['type'] = 'text') => {
@@ -67,6 +92,8 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
     const newBlocks = [...page.blocks];
     newBlocks.splice(index + 1, 0, newBlock);
     onUpdatePage({ ...page, blocks: newBlocks });
+    // Focus the new block
+    setFocusIndex(index + 1);
   }, [page, onUpdatePage]);
 
   const mergeWithPrevious = useCallback((index: number) => {
@@ -81,8 +108,14 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
         .map((b, i) => i === index - 1 ? { ...b, content: mergedContent } : b)
         .filter((_, i) => i !== index);
       onUpdatePage({ ...page, blocks: newBlocks });
+      // Focus the previous block at the end
+      setFocusIndex(index - 1);
+      setFocusAtEnd(true);
     } else {
       deleteBlock(currentBlock.id);
+      // Focus the previous block
+      setFocusIndex(index - 1);
+      setFocusAtEnd(true);
     }
   }, [page, onUpdatePage, deleteBlock]);
 
@@ -114,6 +147,7 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
                       {...provided.draggableProps}
                     >
                       <BlockEditorItem
+                        ref={getBlockRef(block.id)}
                         block={block}
                         index={index}
                         onUpdate={updateBlock}
