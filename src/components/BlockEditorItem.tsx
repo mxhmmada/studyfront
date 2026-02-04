@@ -1,4 +1,4 @@
-import { useRef, useEffect, KeyboardEvent } from 'react';
+import { useRef, useEffect, KeyboardEvent, forwardRef, useImperativeHandle } from 'react';
 import { GripVertical, Trash2, Plus, Image, Type, Heading1, Heading2, Heading3, Quote, Minus } from 'lucide-react';
 import { Block } from '@/types/models';
 import { cn } from '@/lib/utils';
@@ -14,7 +14,11 @@ interface BlockEditorItemProps {
   isDragging?: boolean;
 }
 
-export function BlockEditorItem({
+export interface BlockEditorItemRef {
+  focus: (atEnd?: boolean) => void;
+}
+
+export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemProps>(({
   block,
   index,
   onUpdate,
@@ -23,8 +27,20 @@ export function BlockEditorItem({
   onMergeWithPrevious,
   dragHandleProps,
   isDragging,
-}: BlockEditorItemProps) {
+}, ref) => {
   const inputRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    focus: (atEnd = false) => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+        if (atEnd && inputRef.current instanceof HTMLTextAreaElement) {
+          const len = inputRef.current.value.length;
+          inputRef.current.setSelectionRange(len, len);
+        }
+      }
+    }
+  }));
 
   // Auto-resize textarea
   useEffect(() => {
@@ -167,7 +183,9 @@ export function BlockEditorItem({
       </button>
     </div>
   );
-}
+});
+
+BlockEditorItem.displayName = 'BlockEditorItem';
 
 interface BlockTypeMenuProps {
   onSelect: (type: Block['type']) => void;
