@@ -71,7 +71,7 @@ export function BlockEditorItem({
     return (
       <div 
         className={cn(
-          "block-wrapper flex items-center gap-2 py-2",
+          "block-wrapper group flex items-center gap-2 py-2",
           isDragging && "opacity-50"
         )}
       >
@@ -96,7 +96,7 @@ export function BlockEditorItem({
     return (
       <div 
         className={cn(
-          "block-wrapper",
+          "block-wrapper group",
           isDragging && "opacity-50"
         )}
       >
@@ -135,7 +135,7 @@ export function BlockEditorItem({
   return (
     <div 
       className={cn(
-        "block-wrapper flex items-start gap-1",
+        "block-wrapper group flex items-start gap-1",
         isDragging && "opacity-50"
       )}
     >
