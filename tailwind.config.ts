@@ -57,6 +57,13 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        notion: {
+          hover: "hsl(var(--notion-hover))",
+          selected: "hsl(var(--notion-selected))",
+          divider: "hsl(var(--notion-divider))",
+          icon: "hsl(var(--notion-icon))",
+          placeholder: "hsl(var(--notion-placeholder))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
