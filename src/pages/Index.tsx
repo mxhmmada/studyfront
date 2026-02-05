@@ -24,6 +24,7 @@ const Index = () => {
     addPage,
     updatePage,
     deletePage,
+    movePage,
     selectPage,
   } = usePages();
 
@@ -57,6 +58,7 @@ const Index = () => {
         onSelectPage={selectPage}
         onAddPage={addPage}
         onDeletePage={deletePage}
+        onMovePage={movePage}
         isCollapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
         onOpenSearch={() => setSearchOpen(true)}
@@ -67,6 +69,7 @@ const Index = () => {
       {selectedPage ? (
         <PageEditor
           page={selectedPage}
+          pages={pages}
           onUpdatePage={updatePage}
         />
       ) : (

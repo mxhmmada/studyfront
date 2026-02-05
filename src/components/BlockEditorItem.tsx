@@ -1,7 +1,8 @@
-import { useRef, useEffect, KeyboardEvent, forwardRef, useImperativeHandle } from 'react';
-import { GripVertical, Trash2, Plus, Image, Type, Heading1, Heading2, Heading3, Quote, Minus } from 'lucide-react';
+import { useRef, useEffect, KeyboardEvent, forwardRef, useImperativeHandle, useState } from 'react';
+import { GripVertical, Trash2, Plus, Image, Type, Heading1, Heading2, Heading3, Quote, Minus, MoreHorizontal } from 'lucide-react';
 import { Block } from '@/types/models';
 import { cn } from '@/lib/utils';
+import { BlockOptionsMenu } from './BlockOptionsMenu';
 
 interface BlockEditorItemProps {
   block: Block;
@@ -10,8 +11,10 @@ interface BlockEditorItemProps {
   onDelete: () => void;
   onAddAfter: (type?: Block['type']) => void;
   onMergeWithPrevious?: () => void;
+  onChangeType: (type: Block['type']) => void;
   dragHandleProps?: any;
   isDragging?: boolean;
+  showPlaceholder?: boolean;
 }
 
 export interface BlockEditorItemRef {
@@ -25,10 +28,13 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   onDelete,
   onAddAfter,
   onMergeWithPrevious,
+  onChangeType,
   dragHandleProps,
   isDragging,
+  showPlaceholder = false,
 }, ref) => {
   const inputRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
+  const [showOptionsMenu, setShowOptionsMenu] = useState(false);
 
   useImperativeHandle(ref, () => ({
     focus: (atEnd = false) => {
@@ -64,12 +70,14 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   };
 
   const getPlaceholder = () => {
+    if (!showPlaceholder) return '';
+    
     switch (block.type) {
       case 'heading1': return 'Heading 1';
       case 'heading2': return 'Heading 2';
       case 'heading3': return 'Heading 3';
       case 'quote': return 'Quote';
-      default: return "Type '/' for commands...";
+      default: return 'Start writing...';
     }
   };
 
@@ -92,7 +100,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
         )}
       >
         <div 
-          className="block-handle"
+          className="block-handle flex items-center gap-0.5"
           {...dragHandleProps}
         >
           <GripVertical className="w-4 h-4" />
@@ -155,11 +163,39 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
         isDragging && "opacity-50"
       )}
     >
+      {/* Drag handle and options button */}
       <div 
         className="block-handle flex items-center gap-0.5 pt-1"
-        {...dragHandleProps}
       >
-        <GripVertical className="w-4 h-4" />
+        {/* Options button */}
+        <div className="relative">
+          <button
+            onClick={() => setShowOptionsMenu(!showOptionsMenu)}
+            className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
+          >
+            <MoreHorizontal className="w-3.5 h-3.5" />
+          </button>
+          
+          {showOptionsMenu && (
+            <>
+              <div 
+                className="fixed inset-0 z-40" 
+                onClick={() => setShowOptionsMenu(false)} 
+              />
+              <BlockOptionsMenu
+                block={block}
+                onChangeType={onChangeType}
+                onDelete={onDelete}
+                onClose={() => setShowOptionsMenu(false)}
+              />
+            </>
+          )}
+        </div>
+        
+        {/* Drag handle */}
+        <div {...dragHandleProps} className="cursor-grab">
+          <GripVertical className="w-4 h-4" />
+        </div>
       </div>
       
       <textarea
@@ -174,13 +210,6 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
         )}
         rows={1}
       />
-
-      <button
-        onClick={onDelete}
-        className="opacity-0 group-hover:opacity-100 w-6 h-6 flex items-center justify-center rounded hover:bg-destructive/10 transition-opacity mt-1"
-      >
-        <Trash2 className="w-3.5 h-3.5 text-notion-icon hover:text-destructive" />
-      </button>
     </div>
   );
 });
