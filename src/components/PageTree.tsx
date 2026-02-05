@@ -18,6 +18,8 @@ interface PageTreeItemProps {
   index: number;
   dragHandleProps?: any;
   isDragging?: boolean;
+  isLastChild?: boolean;
+  hasParent?: boolean;
 }
 
 function PageTreeItem({
@@ -33,6 +35,8 @@ function PageTreeItem({
   index,
   dragHandleProps,
   isDragging,
+  isLastChild,
+  hasParent,
 }: PageTreeItemProps) {
   const [showActions, setShowActions] = useState(false);
   const children = getPageChildren(pages, page.id);
@@ -41,7 +45,31 @@ function PageTreeItem({
   const isSelected = selectedPageId === page.id;
 
   return (
-    <div className={cn("animate-fade-in", isDragging && "opacity-50")}>
+    <div className={cn("animate-fade-in relative", isDragging && "opacity-50")}>
+      {/* L-shaped connector for nested items */}
+      {hasParent && level > 0 && (
+        <div className="absolute left-0 top-0 bottom-0 pointer-events-none" style={{ left: `${(level - 1) * 12 + 12}px` }}>
+          {/* Vertical line */}
+          <div 
+            className="absolute w-px bg-border"
+            style={{ 
+              left: 0, 
+              top: 0, 
+              height: isLastChild ? '50%' : '100%' 
+            }}
+          />
+          {/* Horizontal line */}
+          <div 
+            className="absolute h-px bg-border"
+            style={{ 
+              left: 0, 
+              top: '50%', 
+              width: '8px' 
+            }}
+          />
+        </div>
+      )}
+      
       <div
         className={cn(
           "sidebar-item group relative",
@@ -73,7 +101,7 @@ function PageTreeItem({
         </button>
 
         {/* Icon */}
-        <span className="text-base flex-shrink-0">{page.icon}</span>
+        <span className="text-base flex-shrink-0">{page.icon || '📄'}</span>
 
         {/* Title */}
         <span className="flex-1 truncate text-sm">
@@ -110,9 +138,9 @@ function PageTreeItem({
         </div>
       </div>
 
-      {/* Children (non-draggable nested items) */}
+      {/* Children */}
       {hasChildren && isExpanded && (
-        <div>
+        <div className="relative">
           {children.map((child, childIndex) => (
             <PageTreeItem
               key={child.id}
@@ -126,6 +154,8 @@ function PageTreeItem({
               onAddSubpage={onAddSubpage}
               onDelete={onDelete}
               index={childIndex}
+              isLastChild={childIndex === children.length - 1}
+              hasParent={true}
             />
           ))}
         </div>
@@ -255,6 +285,7 @@ export function PageTree({ pages, selectedPageId, onSelect, onAddPage, onDelete,
                       index={index}
                       dragHandleProps={provided.dragHandleProps}
                       isDragging={snapshot.isDragging}
+                      hasParent={false}
                     />
                   </div>
                 )}

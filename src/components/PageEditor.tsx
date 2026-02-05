@@ -1,4 +1,4 @@
-import { useState, useRef, KeyboardEvent } from 'react';
+import { useState, useRef, useEffect, KeyboardEvent } from 'react';
 import { Image, Upload, MoreHorizontal, Smile } from 'lucide-react';
 import { Page } from '@/types/models';
 import { FullEmojiPicker } from './FullEmojiPicker';
@@ -23,10 +23,16 @@ export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToP
   const [showBannerOptions, setShowBannerOptions] = useState(false);
   const [showStylePanel, setShowStylePanel] = useState(false);
   const [pageStyle, setPageStyle] = useState<PageStyle>({ typography: 'default', width: 'medium' });
-  const [coverOffsetY, setCoverOffsetY] = useState(0);
+  // Initialize cover offset from page data
+  const [coverOffsetY, setCoverOffsetY] = useState(page.bannerOffsetY || 0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const blockEditorRef = useRef<BlockEditorRef>(null);
+
+  // Sync cover offset when page changes
+  useEffect(() => {
+    setCoverOffsetY(page.bannerOffsetY || 0);
+  }, [page.id, page.bannerOffsetY]);
 
   const hasIcon = page.icon && page.icon !== DEFAULT_PAGE_ICON;
   const hasCover = !!page.banner;
@@ -52,7 +58,7 @@ export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToP
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
-        onUpdatePage({ ...page, banner: event.target?.result as string });
+        onUpdatePage({ ...page, banner: event.target?.result as string, bannerOffsetY: 0 });
         setCoverOffsetY(0); // Reset offset for new image
       };
       reader.readAsDataURL(file);
@@ -61,12 +67,14 @@ export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToP
   };
 
   const removeBanner = () => {
-    onUpdatePage({ ...page, banner: null });
+    onUpdatePage({ ...page, banner: null, bannerOffsetY: 0 });
     setCoverOffsetY(0);
   };
 
   const handleCoverReposition = (offsetY: number) => {
     setCoverOffsetY(offsetY);
+    // Persist the offset to the page model
+    onUpdatePage({ ...page, bannerOffsetY: offsetY });
   };
 
   const handleStyleUpdate = (style: Partial<PageStyle>) => {
