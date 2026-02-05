@@ -2,19 +2,22 @@ import { useState, useCallback, useEffect, useRef, createRef, forwardRef, useImp
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { Plus } from 'lucide-react';
 import { Page, Block } from '@/types/models';
-import { createNewBlock } from '@/utils/pageHelpers';
+import { createNewBlock, createNewPage } from '@/utils/pageHelpers';
 import { BlockEditorItem, BlockEditorItemRef, BlockTypeMenu } from './BlockEditorItem';
 
 interface BlockEditorProps {
   page: Page;
+  pages: Page[];
   onUpdatePage: (page: Page) => void;
+  onAddPage: (parentId?: string) => Page;
+  onNavigateToPage: (pageId: string) => void;
 }
 
 export interface BlockEditorRef {
   focusFirstBlock: () => void;
 }
 
-export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page, onUpdatePage }, ref) => {
+export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page, pages, onUpdatePage, onAddPage, onNavigateToPage }, ref) => {
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const [focusAtEnd, setFocusAtEnd] = useState(false);
@@ -108,13 +111,33 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
   }, [page, onUpdatePage]);
 
   const addBlock = useCallback((type: Block['type'] = 'text', content = '') => {
+    // If adding a page block, create a new child page first
+    if (type === 'page') {
+      const newPage = onAddPage(page.id);
+      const newBlock = createNewBlock('page', newPage.id);
+      setLastCreatedBlockId(newBlock.id);
+      onUpdatePage({ ...page, blocks: [...page.blocks, newBlock] });
+      return;
+    }
+    
     const newBlock = createNewBlock(type, content);
     setLastCreatedBlockId(newBlock.id);
     onUpdatePage({ ...page, blocks: [...page.blocks, newBlock] });
     setFocusIndex(page.blocks.length);
-  }, [page, onUpdatePage]);
+  }, [page, onUpdatePage, onAddPage]);
 
   const addBlockAfter = useCallback((index: number, type: Block['type'] = 'text') => {
+    // If adding a page block, create a new child page first
+    if (type === 'page') {
+      const newPage = onAddPage(page.id);
+      const newBlock = createNewBlock('page', newPage.id);
+      const newBlocks = [...page.blocks];
+      newBlocks.splice(index + 1, 0, newBlock);
+      setLastCreatedBlockId(newBlock.id);
+      onUpdatePage({ ...page, blocks: newBlocks });
+      return;
+    }
+    
     const newBlock = createNewBlock(type);
     const newBlocks = [...page.blocks];
     newBlocks.splice(index + 1, 0, newBlock);
@@ -122,7 +145,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     onUpdatePage({ ...page, blocks: newBlocks });
     // Focus the new block
     setFocusIndex(index + 1);
-  }, [page, onUpdatePage]);
+  }, [page, onUpdatePage, onAddPage]);
 
   const mergeWithPrevious = useCallback((index: number) => {
     if (index === 0) return;
@@ -202,6 +225,8 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
                         onAddAfter={(type) => addBlockAfter(index, type)}
                         onMergeWithPrevious={index > 0 ? () => mergeWithPrevious(index) : undefined}
                         onChangeType={(type) => changeBlockType(block.id, type)}
+                        onNavigateToPage={onNavigateToPage}
+                        pages={pages}
                         dragHandleProps={provided.dragHandleProps}
                         isDragging={snapshot.isDragging}
                         showPlaceholder={shouldShowPlaceholder(block, index)}

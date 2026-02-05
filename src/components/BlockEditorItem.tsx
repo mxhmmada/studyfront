@@ -1,6 +1,6 @@
 import { useRef, useEffect, KeyboardEvent, forwardRef, useImperativeHandle, useState } from 'react';
-import { GripVertical, Trash2, Plus, Image, Type, Heading1, Heading2, Heading3, Quote, Minus, MoreHorizontal } from 'lucide-react';
-import { Block } from '@/types/models';
+import { GripVertical, Trash2, Plus, Image, Type, Heading1, Heading2, Heading3, Quote, Minus, Pencil, Upload, FileText } from 'lucide-react';
+import { Block, Page } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { BlockOptionsMenu } from './BlockOptionsMenu';
 
@@ -12,6 +12,8 @@ interface BlockEditorItemProps {
   onAddAfter: (type?: Block['type']) => void;
   onMergeWithPrevious?: () => void;
   onChangeType: (type: Block['type']) => void;
+  onNavigateToPage?: (pageId: string) => void;
+  pages?: Page[];
   dragHandleProps?: any;
   isDragging?: boolean;
   showPlaceholder?: boolean;
@@ -29,6 +31,8 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   onAddAfter,
   onMergeWithPrevious,
   onChangeType,
+  onNavigateToPage,
+  pages,
   dragHandleProps,
   isDragging,
   showPlaceholder = false,
@@ -95,15 +99,14 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
     return (
       <div 
         className={cn(
-          "block-wrapper group flex items-center gap-2 py-2",
+          "block-wrapper group flex items-center gap-2 py-2 pl-8",
           isDragging && "opacity-50"
         )}
       >
-        <div 
-          className="block-handle flex items-center gap-0.5"
-          {...dragHandleProps}
-        >
-          <GripVertical className="w-4 h-4" />
+        <div className="block-handle flex items-center gap-0.5">
+          <div {...dragHandleProps} className="cursor-grab">
+            <GripVertical className="w-4 h-4" />
+          </div>
         </div>
         <div className="flex-1 border-t border-notion-divider" />
         <button
@@ -117,41 +120,179 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   }
 
   if (block.type === 'image') {
+    const fileInputId = `image-upload-${block.id}`;
+    
+    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          onUpdate({ ...block, content: event.target?.result as string });
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+
+    const handleDrop = (e: React.DragEvent) => {
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          onUpdate({ ...block, content: event.target?.result as string });
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+      e.preventDefault();
+    };
+    
     return (
       <div 
         className={cn(
-          "block-wrapper group",
+          "block-wrapper group flex items-start gap-2 pl-8",
           isDragging && "opacity-50"
         )}
       >
-        <div 
-          className="block-handle"
-          {...dragHandleProps}
-        >
-          <GripVertical className="w-4 h-4" />
-        </div>
-        {block.content ? (
-          <div className="relative group/image">
-            <img 
-              src={block.content} 
-              alt="Block image" 
-              className="max-w-full rounded-lg"
-            />
+        {/* Drag handle and options */}
+        <div className="block-handle flex items-center gap-0.5 pt-2">
+          <div className="relative">
             <button
-              onClick={onDelete}
-              className="absolute top-2 right-2 opacity-0 group-hover/image:opacity-100 w-8 h-8 flex items-center justify-center rounded-lg bg-background/90 hover:bg-destructive/10 transition-opacity"
+              onClick={() => setShowOptionsMenu(!showOptionsMenu)}
+              className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
             >
-              <Trash2 className="w-4 h-4 text-foreground hover:text-destructive" />
+              <Pencil className="w-3.5 h-3.5" />
             </button>
+            
+            {showOptionsMenu && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40" 
+                  onClick={() => setShowOptionsMenu(false)} 
+                />
+                <BlockOptionsMenu
+                  block={block}
+                  onChangeType={onChangeType}
+                  onDelete={onDelete}
+                  onClose={() => setShowOptionsMenu(false)}
+                />
+              </>
+            )}
           </div>
-        ) : (
-          <div className="flex items-center justify-center h-32 bg-notion-hover rounded-lg border-2 border-dashed border-notion-divider">
-            <div className="text-center">
-              <Image className="w-8 h-8 mx-auto mb-2 text-notion-icon" />
-              <p className="text-sm text-muted-foreground">Paste an image or drag here</p>
+          
+          <div {...dragHandleProps} className="cursor-grab">
+            <GripVertical className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="flex-1">
+          {block.content ? (
+            <div className="relative group/image">
+              <img 
+                src={block.content} 
+                alt="Block image" 
+                className="max-w-full rounded-lg"
+              />
+              {/* Image controls on hover */}
+              <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover/image:opacity-100 transition-opacity">
+                <label 
+                  htmlFor={fileInputId}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-background/90 hover:bg-notion-hover cursor-pointer transition-colors"
+                >
+                  <Upload className="w-4 h-4 text-foreground" />
+                </label>
+                <button
+                  onClick={onDelete}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-background/90 hover:bg-destructive/10 transition-colors"
+                >
+                  <Trash2 className="w-4 h-4 text-foreground hover:text-destructive" />
+                </button>
+              </div>
+              <input
+                id={fileInputId}
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
             </div>
-          </div>
+          ) : (
+            <div 
+              className="flex flex-col items-center justify-center h-32 bg-notion-hover rounded-lg border-2 border-dashed border-notion-divider cursor-pointer hover:border-primary/50 transition-colors"
+              onDrop={handleDrop}
+              onDragOver={handleDragOver}
+              onClick={() => document.getElementById(fileInputId)?.click()}
+            >
+              <Image className="w-8 h-8 mb-2 text-notion-icon" />
+              <p className="text-sm text-muted-foreground">Click to upload or drag image here</p>
+              <input
+                id={fileInputId}
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Page block type
+  if (block.type === 'page') {
+    const linkedPage = pages?.find(p => p.id === block.content);
+    
+    return (
+      <div 
+        className={cn(
+          "block-wrapper group flex items-start gap-2 pl-8",
+          isDragging && "opacity-50"
         )}
+      >
+        {/* Drag handle and options button */}
+        <div className="block-handle flex items-center gap-0.5 pt-2">
+          <div className="relative">
+            <button
+              onClick={() => setShowOptionsMenu(!showOptionsMenu)}
+              className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            
+            {showOptionsMenu && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40" 
+                  onClick={() => setShowOptionsMenu(false)} 
+                />
+                <BlockOptionsMenu
+                  block={block}
+                  onChangeType={onChangeType}
+                  onDelete={onDelete}
+                  onClose={() => setShowOptionsMenu(false)}
+                />
+              </>
+            )}
+          </div>
+          
+          <div {...dragHandleProps} className="cursor-grab">
+            <GripVertical className="w-4 h-4" />
+          </div>
+        </div>
+        
+        <button
+          onClick={() => linkedPage && onNavigateToPage?.(linkedPage.id)}
+          className="flex-1 flex items-center gap-3 px-3 py-2 rounded-md bg-muted/50 hover:bg-notion-hover border border-border transition-colors text-left group/page"
+        >
+          <span className="text-xl flex-shrink-0">{linkedPage?.icon || '📄'}</span>
+          <span className="flex-1 text-sm font-medium truncate">
+            {linkedPage?.title || 'Untitled'}
+          </span>
+          <FileText className="w-4 h-4 text-muted-foreground opacity-0 group-hover/page:opacity-100 transition-opacity" />
+        </button>
       </div>
     );
   }
@@ -159,21 +300,19 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   return (
     <div 
       className={cn(
-        "block-wrapper group flex items-start gap-1",
+        "block-wrapper group flex items-start gap-2 pl-8",
         isDragging && "opacity-50"
       )}
     >
       {/* Drag handle and options button */}
-      <div 
-        className="block-handle flex items-center gap-0.5 pt-1"
-      >
+      <div className="block-handle flex items-center gap-0.5 pt-1">
         {/* Options button */}
         <div className="relative">
           <button
             onClick={() => setShowOptionsMenu(!showOptionsMenu)}
             className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
           >
-            <MoreHorizontal className="w-3.5 h-3.5" />
+            <Pencil className="w-3.5 h-3.5" />
           </button>
           
           {showOptionsMenu && (
@@ -230,6 +369,7 @@ export function BlockTypeMenu({ onSelect, onClose }: BlockTypeMenuProps) {
     { type: 'quote' as const, icon: Quote, label: 'Quote' },
     { type: 'divider' as const, icon: Minus, label: 'Divider' },
     { type: 'image' as const, icon: Image, label: 'Image' },
+    { type: 'page' as const, icon: FileText, label: 'Page' },
   ];
 
   return (

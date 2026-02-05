@@ -71,6 +71,8 @@ const Index = () => {
           page={selectedPage}
           pages={pages}
           onUpdatePage={updatePage}
+          onAddPage={addPage}
+          onNavigateToPage={selectPage}
         />
       ) : (
         <EmptyState onCreatePage={() => addPage()} />

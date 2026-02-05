@@ -22,30 +22,54 @@ export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModa
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Get content snippet for a page
+  const getContentSnippet = (page: Page): string => {
+    const allContent = page.blocks
+      .filter(b => b.type !== 'image' && b.type !== 'divider' && b.type !== 'page')
+      .map(b => b.content)
+      .join(' ')
+      .trim();
+    
+    if (!allContent) return '';
+    
+    // Return first ~80 chars
+    if (allContent.length <= 80) return allContent;
+    return allContent.slice(0, 80) + '...';
+  };
+
   // Search pages by title and content
   const searchResults = useMemo((): SearchResult[] => {
     if (!query.trim()) {
-      // Show recent pages when no query
-      return pages.slice(0, 10).map(page => ({ page, matchType: 'title' as const }));
+      // Show recent pages when no query - always include content snippet
+      return pages.slice(0, 10).map(page => ({ 
+        page, 
+        matchType: 'title' as const,
+        snippet: getContentSnippet(page)
+      }));
     }
 
     const lowerQuery = query.toLowerCase();
     const results: SearchResult[] = [];
 
     for (const page of pages) {
+      const allContent = page.blocks
+        .filter(b => b.type !== 'image' && b.type !== 'divider' && b.type !== 'page')
+        .map(b => b.content)
+        .join(' ');
+      
       // Check title match
       const titleLower = page.title.toLowerCase();
       if (titleLower.includes(lowerQuery)) {
-        results.push({ page, matchType: 'title' });
+        // Title matches - still show content snippet
+        results.push({ 
+          page, 
+          matchType: 'title',
+          snippet: getContentSnippet(page)
+        });
         continue;
       }
 
       // Check content match
-      const allContent = page.blocks
-        .filter(b => b.type !== 'image' && b.type !== 'divider')
-        .map(b => b.content)
-        .join(' ');
-      
       const contentLower = allContent.toLowerCase();
       const matchIndex = contentLower.indexOf(lowerQuery);
       
@@ -223,7 +247,10 @@ export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModa
                     </p>
                     {result.snippet && (
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                        {highlightMatch(result.snippet, result.matchIndex)}
+                        {result.matchType === 'content' && result.matchIndex !== undefined
+                          ? highlightMatch(result.snippet, result.matchIndex)
+                          : result.snippet
+                        }
                       </p>
                     )}
                   </div>
