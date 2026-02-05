@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { Page, Block } from '@/types/models';
 import { createNewBlock, createNewPage } from '@/utils/pageHelpers';
 import { BlockEditorItem, BlockEditorItemRef, BlockTypeMenu } from './BlockEditorItem';
+import { useBlockSelection } from '@/hooks/useBlockSelection';
 
 interface BlockEditorProps {
   page: Page;
@@ -23,8 +24,32 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
   const [focusAtEnd, setFocusAtEnd] = useState(false);
   const [lastCreatedBlockId, setLastCreatedBlockId] = useState<string | null>(null);
   const blockRefs = useRef<Map<string, React.RefObject<BlockEditorItemRef>>>(new Map());
+  const containerRef = useRef<HTMLDivElement>(null);
+  
+  // Block selection
+  const { selectedBlockIds, selectBlock, clearSelection, isBlockSelected, isSelecting, selectionRectStyle } = useBlockSelection(containerRef);
 
-  // Expose focusFirstBlock method
+  // Handle delete selected blocks event
+  useEffect(() => {
+    const handleDeleteSelected = (e: CustomEvent<{ blockIds: string[] }>) => {
+      const blockIds = e.detail.blockIds;
+      if (blockIds.length === 0) return;
+      
+      const newBlocks = page.blocks.filter(b => !blockIds.includes(b.id));
+      if (newBlocks.length === 0) {
+        // Keep at least one empty block
+        const newBlock = createNewBlock('text');
+        setLastCreatedBlockId(newBlock.id);
+        onUpdatePage({ ...page, blocks: [newBlock] });
+      } else {
+        onUpdatePage({ ...page, blocks: newBlocks });
+      }
+      clearSelection();
+    };
+
+    document.addEventListener('deleteSelectedBlocks', handleDeleteSelected as EventListener);
+    return () => document.removeEventListener('deleteSelectedBlocks', handleDeleteSelected as EventListener);
+  }, [page, onUpdatePage, clearSelection]);
   useImperativeHandle(ref, () => ({
     focusFirstBlock: () => {
       if (page.blocks.length > 0) {
@@ -200,7 +225,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
   };
 
   return (
-    <div className="mt-4">
+    <div ref={containerRef} className="mt-4 relative">
       <DragDropContext onDragEnd={onDragEnd}>
         <Droppable droppableId="blocks">
           {(provided) => (
@@ -226,6 +251,8 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
                         onMergeWithPrevious={index > 0 ? () => mergeWithPrevious(index) : undefined}
                         onChangeType={(type) => changeBlockType(block.id, type)}
                         onNavigateToPage={onNavigateToPage}
+                        onSelect={selectBlock}
+                        isSelected={isBlockSelected(block.id)}
                         pages={pages}
                         dragHandleProps={provided.dragHandleProps}
                         isDragging={snapshot.isDragging}
@@ -240,6 +267,11 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
           )}
         </Droppable>
       </DragDropContext>
+
+      {/* Selection rectangle */}
+      {isSelecting && selectionRectStyle && (
+        <div className="selection-rect" style={selectionRectStyle} />
+      )}
 
       {/* Add block button */}
       <div className="relative mt-2">

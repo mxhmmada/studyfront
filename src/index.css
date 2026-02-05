@@ -127,23 +127,48 @@
 
   /* Notion-style page title */
   .page-title {
-    @apply text-4xl font-bold outline-none border-none bg-transparent w-full pl-8;
+    @apply text-4xl font-bold outline-none border-none bg-transparent w-full;
     @apply placeholder:text-[hsl(var(--notion-placeholder))];
   }
 
-  /* Notion-style block */
+  /* Notion-style block - uses absolute positioning for controls */
   .block-wrapper {
     @apply relative py-0.5;
   }
 
   .block-handle {
-    @apply opacity-0 group-hover:opacity-100;
+    @apply absolute -left-14 top-0.5 opacity-0 group-hover:opacity-100;
     @apply cursor-grab text-[hsl(var(--notion-icon))] transition-opacity;
+    @apply flex items-center gap-0.5;
   }
 
   .block-content {
     @apply w-full min-h-[1.5em] outline-none;
     @apply placeholder:text-[hsl(var(--notion-placeholder))];
+  }
+
+  /* Block selection state */
+  .block-selected {
+    @apply bg-[hsl(var(--notion-selected))] rounded-md;
+  }
+
+  /* Selection rectangle */
+  .selection-rect {
+    @apply absolute pointer-events-none bg-primary/10 border border-primary/30 rounded-sm;
+    z-index: 100;
+  }
+
+  /* Page content container - isolates typography */
+  .page-content-container {
+    @apply relative;
+  }
+
+  .page-content-container.font-serif {
+    font-family: 'Georgia', 'Times New Roman', serif;
+  }
+
+  .page-content-container.font-mono {
+    font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
   }
 
   /* Notion-style banner */

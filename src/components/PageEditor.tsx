@@ -1,5 +1,5 @@
 import { useState, useRef, KeyboardEvent } from 'react';
-import { Image, Upload, MoreHorizontal } from 'lucide-react';
+import { Image, Upload, MoreHorizontal, Smile } from 'lucide-react';
 import { Page } from '@/types/models';
 import { FullEmojiPicker } from './FullEmojiPicker';
 import { BlockEditor, BlockEditorRef } from './BlockEditor';
@@ -15,6 +15,9 @@ interface PageEditorProps {
   onNavigateToPage: (pageId: string) => void;
 }
 
+// Default emoji for new pages (empty means no icon)
+const DEFAULT_PAGE_ICON = '';
+
 export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToPage }: PageEditorProps) {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showBannerOptions, setShowBannerOptions] = useState(false);
@@ -24,6 +27,9 @@ export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToP
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const blockEditorRef = useRef<BlockEditorRef>(null);
+
+  const hasIcon = page.icon && page.icon !== DEFAULT_PAGE_ICON;
+  const hasCover = !!page.banner;
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onUpdatePage({ ...page, title: e.target.value });
@@ -87,8 +93,16 @@ export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToP
     }
   };
 
+  const handleAddIcon = () => {
+    setShowEmojiPicker(true);
+  };
+
+  const handleRemoveIcon = () => {
+    onUpdatePage({ ...page, icon: DEFAULT_PAGE_ICON });
+  };
+
   return (
-    <div className={cn("flex-1 h-screen overflow-y-auto custom-scrollbar bg-background", getTypographyClass())}>
+    <div className="flex-1 h-screen overflow-y-auto custom-scrollbar bg-background">
       {/* Banner */}
       {page.banner ? (
         <div className="relative group">
@@ -119,7 +133,7 @@ export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToP
       ) : null}
 
       {/* Content */}
-      <div className={cn("mx-auto px-12 py-8", getWidthClass())}>
+      <div className={cn("page-content-container mx-auto px-12 py-8", getWidthClass(), getTypographyClass())}>
         {/* Page style button - top right */}
         <div className="flex justify-end mb-4">
           <button
@@ -130,71 +144,82 @@ export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToP
           </button>
         </div>
 
-        {/* Icon and actions row */}
-        <div className="relative mb-4 flex items-center gap-3">
-          {/* Emoji icon */}
-          <button
-            onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-            className="emoji-button relative"
-          >
-            {page.icon}
-          </button>
-          
-          {showEmojiPicker && (
-            <>
-              <div 
-                className="fixed inset-0 z-40" 
-                onClick={() => setShowEmojiPicker(false)} 
-              />
-              <div className="relative z-50">
-                <FullEmojiPicker
-                  currentEmoji={page.icon}
-                  onSelect={handleEmojiSelect}
-                  onClose={() => setShowEmojiPicker(false)}
-                />
+        {/* Add icon / Add cover controls - shown when missing */}
+        {(!hasIcon || !hasCover) && (
+          <div className="flex items-center gap-2 mb-4 opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity">
+            {!hasIcon && (
+              <div className="relative">
+                <button
+                  onClick={handleAddIcon}
+                  className="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground hover:bg-notion-hover rounded-md transition-colors"
+                >
+                  <Smile className="w-4 h-4" />
+                  <span>Add icon</span>
+                </button>
+                
+                {showEmojiPicker && !hasIcon && (
+                  <>
+                    <div 
+                      className="fixed inset-0 z-40" 
+                      onClick={() => setShowEmojiPicker(false)} 
+                    />
+                    <div className="absolute left-0 top-full z-50">
+                      <FullEmojiPicker
+                        currentEmoji={page.icon}
+                        onSelect={handleEmojiSelect}
+                        onClose={() => setShowEmojiPicker(false)}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
-            </>
-          )}
-
-          {/* Add banner button (only show if no banner) */}
-          {!page.banner && (
-            <div className="relative">
+            )}
+            {!hasCover && (
               <button
-                onClick={() => setShowBannerOptions(!showBannerOptions)}
+                onClick={() => fileInputRef.current?.click()}
                 className="flex items-center gap-1.5 px-2 py-1 text-sm text-muted-foreground hover:bg-notion-hover rounded-md transition-colors"
               >
                 <Image className="w-4 h-4" />
                 <span>Add cover</span>
               </button>
-              
-              {showBannerOptions && (
-                <>
-                  <div 
-                    className="fixed inset-0 z-40" 
-                    onClick={() => setShowBannerOptions(false)} 
+            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleBannerUpload}
+              className="hidden"
+            />
+          </div>
+        )}
+
+        {/* Icon row - only show if icon exists */}
+        {hasIcon && (
+          <div className="relative mb-4">
+            <button
+              onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+              className="emoji-button relative"
+            >
+              {page.icon}
+            </button>
+            
+            {showEmojiPicker && (
+              <>
+                <div 
+                  className="fixed inset-0 z-40" 
+                  onClick={() => setShowEmojiPicker(false)} 
+                />
+                <div className="absolute left-0 top-full z-50">
+                  <FullEmojiPicker
+                    currentEmoji={page.icon}
+                    onSelect={handleEmojiSelect}
+                    onClose={() => setShowEmojiPicker(false)}
                   />
-                  <div className="absolute left-0 top-full mt-1 bg-popover border border-border rounded-lg shadow-lg py-1 z-50 min-w-[160px] animate-fade-in">
-                    <button
-                      onClick={() => fileInputRef.current?.click()}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-notion-hover transition-colors"
-                    >
-                      <Upload className="w-4 h-4 text-notion-icon" />
-                      <span>Upload image</span>
-                    </button>
-                  </div>
-                </>
-              )}
-              
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleBannerUpload}
-                className="hidden"
-              />
-            </div>
-          )}
-        </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Title - single line, no scroll */}
         <input

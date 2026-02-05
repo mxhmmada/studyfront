@@ -1,8 +1,9 @@
 import { useRef, useEffect, KeyboardEvent, forwardRef, useImperativeHandle, useState } from 'react';
-import { GripVertical, Trash2, Plus, Image, Type, Heading1, Heading2, Heading3, Quote, Minus, Pencil, Upload, FileText } from 'lucide-react';
+import { GripVertical, Trash2, Plus, Type, Heading1, Heading2, Heading3, Quote, Minus, Pencil, FileText, Image as ImageIcon } from 'lucide-react';
 import { Block, Page } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { BlockOptionsMenu } from './BlockOptionsMenu';
+import { ImageBlockEditor } from './ImageBlockEditor';
 
 interface BlockEditorItemProps {
   block: Block;
@@ -13,6 +14,8 @@ interface BlockEditorItemProps {
   onMergeWithPrevious?: () => void;
   onChangeType: (type: Block['type']) => void;
   onNavigateToPage?: (pageId: string) => void;
+  onSelect?: (blockId: string, addToSelection?: boolean) => void;
+  isSelected?: boolean;
   pages?: Page[];
   dragHandleProps?: any;
   isDragging?: boolean;
@@ -32,6 +35,8 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   onMergeWithPrevious,
   onChangeType,
   onNavigateToPage,
+  onSelect,
+  isSelected = false,
   pages,
   dragHandleProps,
   isDragging,
@@ -39,6 +44,11 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
 }, ref) => {
   const inputRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
+
+  const handleHandleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onSelect?.(block.id, e.shiftKey || e.metaKey || e.ctrlKey);
+  };
 
   useImperativeHandle(ref, () => ({
     focus: (atEnd = false) => {
@@ -98,66 +108,51 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   if (block.type === 'divider') {
     return (
       <div 
+        data-block-id={block.id}
         className={cn(
-          "block-wrapper group flex items-center gap-2 py-2 pl-8",
-          isDragging && "opacity-50"
+          "block-wrapper group",
+          isDragging && "opacity-50",
+          isSelected && "block-selected"
         )}
       >
-        <div className="block-handle flex items-center gap-0.5">
-          <div {...dragHandleProps} className="cursor-grab">
+        <div className="block-handle">
+          <button
+            onClick={() => setShowOptionsMenu(!showOptionsMenu)}
+            className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          {showOptionsMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowOptionsMenu(false)} />
+              <BlockOptionsMenu
+                block={block}
+                onChangeType={onChangeType}
+                onDelete={onDelete}
+                onClose={() => setShowOptionsMenu(false)}
+              />
+            </>
+          )}
+          <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
             <GripVertical className="w-4 h-4" />
           </div>
         </div>
-        <div className="flex-1 border-t border-notion-divider" />
-        <button
-          onClick={onDelete}
-          className="opacity-0 group-hover:opacity-100 w-6 h-6 flex items-center justify-center rounded hover:bg-destructive/10 transition-opacity"
-        >
-          <Trash2 className="w-3.5 h-3.5 text-notion-icon hover:text-destructive" />
-        </button>
+        <div className="border-t border-notion-divider" />
       </div>
     );
   }
 
   if (block.type === 'image') {
-    const fileInputId = `image-upload-${block.id}`;
-    
-    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          onUpdate({ ...block, content: event.target?.result as string });
-        };
-        reader.readAsDataURL(file);
-      }
-    };
-
-    const handleDrop = (e: React.DragEvent) => {
-      e.preventDefault();
-      const file = e.dataTransfer.files[0];
-      if (file && file.type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          onUpdate({ ...block, content: event.target?.result as string });
-        };
-        reader.readAsDataURL(file);
-      }
-    };
-
-    const handleDragOver = (e: React.DragEvent) => {
-      e.preventDefault();
-    };
-    
     return (
       <div 
+        data-block-id={block.id}
         className={cn(
-          "block-wrapper group flex items-start gap-2 pl-8",
-          isDragging && "opacity-50"
+          "block-wrapper group",
+          isDragging && "opacity-50",
+          isSelected && "block-selected"
         )}
       >
-        {/* Drag handle and options */}
-        <div className="block-handle flex items-center gap-0.5 pt-2">
+        <div className="block-handle">
           <div className="relative">
             <button
               onClick={() => setShowOptionsMenu(!showOptionsMenu)}
@@ -182,61 +177,16 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
             )}
           </div>
           
-          <div {...dragHandleProps} className="cursor-grab">
+          <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
             <GripVertical className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="flex-1">
-          {block.content ? (
-            <div className="relative group/image">
-              <img 
-                src={block.content} 
-                alt="Block image" 
-                className="max-w-full rounded-lg"
-              />
-              {/* Image controls on hover */}
-              <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover/image:opacity-100 transition-opacity">
-                <label 
-                  htmlFor={fileInputId}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-background/90 hover:bg-notion-hover cursor-pointer transition-colors"
-                >
-                  <Upload className="w-4 h-4 text-foreground" />
-                </label>
-                <button
-                  onClick={onDelete}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-background/90 hover:bg-destructive/10 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4 text-foreground hover:text-destructive" />
-                </button>
-              </div>
-              <input
-                id={fileInputId}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-            </div>
-          ) : (
-            <div 
-              className="flex flex-col items-center justify-center h-32 bg-notion-hover rounded-lg border-2 border-dashed border-notion-divider cursor-pointer hover:border-primary/50 transition-colors"
-              onDrop={handleDrop}
-              onDragOver={handleDragOver}
-              onClick={() => document.getElementById(fileInputId)?.click()}
-            >
-              <Image className="w-8 h-8 mb-2 text-notion-icon" />
-              <p className="text-sm text-muted-foreground">Click to upload or drag image here</p>
-              <input
-                id={fileInputId}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-            </div>
-          )}
-        </div>
+        <ImageBlockEditor
+          block={block}
+          onUpdate={onUpdate}
+          onDelete={onDelete}
+        />
       </div>
     );
   }
@@ -247,13 +197,14 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
     
     return (
       <div 
+        data-block-id={block.id}
         className={cn(
-          "block-wrapper group flex items-start gap-2 pl-8",
-          isDragging && "opacity-50"
+          "block-wrapper group",
+          isDragging && "opacity-50",
+          isSelected && "block-selected"
         )}
       >
-        {/* Drag handle and options button */}
-        <div className="block-handle flex items-center gap-0.5 pt-2">
+        <div className="block-handle">
           <div className="relative">
             <button
               onClick={() => setShowOptionsMenu(!showOptionsMenu)}
@@ -278,14 +229,14 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
             )}
           </div>
           
-          <div {...dragHandleProps} className="cursor-grab">
+          <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
             <GripVertical className="w-4 h-4" />
           </div>
         </div>
         
         <button
           onClick={() => linkedPage && onNavigateToPage?.(linkedPage.id)}
-          className="flex-1 flex items-center gap-3 px-3 py-2 rounded-md bg-muted/50 hover:bg-notion-hover border border-border transition-colors text-left group/page"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-md bg-muted/50 hover:bg-notion-hover border border-border transition-colors text-left group/page"
         >
           <span className="text-xl flex-shrink-0">{linkedPage?.icon || '📄'}</span>
           <span className="flex-1 text-sm font-medium truncate">
@@ -299,14 +250,15 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
 
   return (
     <div 
+      data-block-id={block.id}
       className={cn(
-        "block-wrapper group flex items-start gap-2 pl-8",
-        isDragging && "opacity-50"
+        "block-wrapper group",
+        isDragging && "opacity-50",
+        isSelected && "block-selected"
       )}
     >
-      {/* Drag handle and options button */}
-      <div className="block-handle flex items-center gap-0.5 pt-1">
-        {/* Options button */}
+      {/* Drag handle and options button - absolutely positioned */}
+      <div className="block-handle">
         <div className="relative">
           <button
             onClick={() => setShowOptionsMenu(!showOptionsMenu)}
@@ -331,8 +283,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
           )}
         </div>
         
-        {/* Drag handle */}
-        <div {...dragHandleProps} className="cursor-grab">
+        <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
           <GripVertical className="w-4 h-4" />
         </div>
       </div>
@@ -344,7 +295,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
         onKeyDown={handleKeyDown}
         placeholder={getPlaceholder()}
         className={cn(
-          "block-content flex-1 resize-none bg-transparent",
+          "block-content resize-none bg-transparent",
           getTextStyles()
         )}
         rows={1}
@@ -368,7 +319,7 @@ export function BlockTypeMenu({ onSelect, onClose }: BlockTypeMenuProps) {
     { type: 'heading3' as const, icon: Heading3, label: 'Heading 3' },
     { type: 'quote' as const, icon: Quote, label: 'Quote' },
     { type: 'divider' as const, icon: Minus, label: 'Divider' },
-    { type: 'image' as const, icon: Image, label: 'Image' },
+    { type: 'image' as const, icon: ImageIcon, label: 'Image' },
     { type: 'page' as const, icon: FileText, label: 'Page' },
   ];
 
