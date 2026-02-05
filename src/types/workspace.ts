@@ -6,6 +6,7 @@ export interface Workspace {
   type: WorkspaceType;
   icon?: string; // Custom icon for personal workspaces
   institutionIcon?: string; // Locked icon for school/office
+  description?: string;
 }
 
 export interface UserAccount {
@@ -16,18 +17,28 @@ export interface UserAccount {
   workspaces: Workspace[];
 }
 
+export const createWorkspace = (name: string, type: WorkspaceType, icon?: string): Workspace => ({
+  id: `${type}-${Date.now()}`,
+  name,
+  type,
+  icon: type === 'personal' ? icon || '🏠' : undefined,
+  institutionIcon: type !== 'personal' ? (type === 'school' ? '🎓' : '🏢') : undefined,
+});
+
 export const defaultWorkspaces: Workspace[] = [
   {
     id: 'personal-1',
     name: 'Personal',
     type: 'personal',
     icon: '🏠',
+    description: 'Your personal workspace',
   },
   {
     id: 'school-1',
     name: 'Capital School',
     type: 'school',
     institutionIcon: '🎓',
+    description: 'School workspace',
   },
 ];
 

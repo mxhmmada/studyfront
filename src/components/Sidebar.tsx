@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Search, Settings, Trash2, Plus, PanelLeft, Sparkles, FileText, ChevronRight } from 'lucide-react';
-import { Page } from '@/types/models';
+import { useState, useEffect } from 'react';
+import { Search, Settings, Trash2, Plus, PanelLeft, Sparkles, FileText, BookOpen } from 'lucide-react';
+import { Page, TrashedPage } from '@/types/models';
 import { Workspace, UserAccount, defaultWorkspaces, defaultAccount } from '@/types/workspace';
+import { loadWorkspaces, saveWorkspaces, loadCurrentWorkspaceId, saveCurrentWorkspaceId } from '@/utils/storage';
 import { PageTree } from './PageTree';
 import { WorkspaceSelector } from './WorkspaceSelector';
 import { ProfilePopover } from './ProfilePopover';
@@ -11,6 +12,7 @@ type SidebarSection = 'notes' | 'ai';
 
 interface SidebarProps {
   pages: Page[];
+  trashedPages: TrashedPage[];
   selectedPageId: string | null;
   onSelectPage: (id: string) => void;
   onAddPage: (parentId?: string) => void;
@@ -20,12 +22,16 @@ interface SidebarProps {
   onToggleCollapsed: () => void;
   onOpenSearch: () => void;
   onOpenSettings: () => void;
+  onOpenTrash: () => void;
   activeSection: SidebarSection;
   onChangeSection: (section: SidebarSection) => void;
+  currentWorkspaceId: string;
+  onWorkspaceChange: (workspaceId: string) => void;
 }
 
 export function Sidebar({
   pages,
+  trashedPages,
   selectedPageId,
   onSelectPage,
   onAddPage,
@@ -35,16 +41,45 @@ export function Sidebar({
   onToggleCollapsed,
   onOpenSearch,
   onOpenSettings,
+  onOpenTrash,
   activeSection,
   onChangeSection,
+  currentWorkspaceId,
+  onWorkspaceChange,
 }: SidebarProps) {
-  const [workspaces] = useState<Workspace[]>(defaultWorkspaces);
-  const [currentWorkspace, setCurrentWorkspace] = useState<Workspace>(defaultWorkspaces[0]);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>(() => {
+    const stored = loadWorkspaces();
+    return stored || defaultWorkspaces;
+  });
+  const [currentWorkspace, setCurrentWorkspace] = useState<Workspace>(() => {
+    const stored = loadWorkspaces() || defaultWorkspaces;
+    const savedId = loadCurrentWorkspaceId();
+    return stored.find(w => w.id === savedId) || stored[0];
+  });
   const [accounts] = useState<UserAccount[]>([defaultAccount]);
   const [currentAccount, setCurrentAccount] = useState<UserAccount>(defaultAccount);
 
+  // Save workspaces when they change
+  useEffect(() => {
+    saveWorkspaces(workspaces);
+  }, [workspaces]);
+
+  // Notify parent when workspace changes
+  useEffect(() => {
+    saveCurrentWorkspaceId(currentWorkspace.id);
+    onWorkspaceChange(currentWorkspace.id);
+  }, [currentWorkspace.id, onWorkspaceChange]);
+
+  const handleSelectWorkspace = (workspace: Workspace) => {
+    setCurrentWorkspace(workspace);
+  };
+
+  const handleAddWorkspace = (workspace: Workspace) => {
+    setWorkspaces(prev => [...prev, workspace]);
+    setCurrentWorkspace(workspace);
+  };
+
   const handleAddAccount = () => {
-    // Placeholder for add account functionality
     console.log('Add account clicked');
   };
 
@@ -70,28 +105,33 @@ export function Sidebar({
       "w-60 h-screen bg-sidebar border-r border-sidebar-border flex flex-col custom-scrollbar overflow-hidden",
       "transition-all duration-200 ease-in-out"
     )}>
+      {/* Header: Toggle Button + Logo */}
+      <div className="flex items-center gap-2 px-3 py-3 border-b border-sidebar-border">
+        <button
+          onClick={onToggleCollapsed}
+          className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-notion-hover transition-colors flex-shrink-0"
+          title="Collapse sidebar"
+        >
+          <PanelLeft className="w-4 h-4 text-notion-icon" />
+        </button>
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <BookOpen className="w-5 h-5 text-primary flex-shrink-0" />
+          <span className="font-semibold text-foreground truncate">Study Front</span>
+        </div>
+      </div>
+
       {/* Workspace Selector */}
       <div className="px-2 pt-2">
         <WorkspaceSelector
           workspaces={workspaces}
           currentWorkspace={currentWorkspace}
-          onSelectWorkspace={setCurrentWorkspace}
+          onSelectWorkspace={handleSelectWorkspace}
+          onAddWorkspace={handleAddWorkspace}
         />
       </div>
 
-      {/* Collapse Button */}
-      <div className="px-2 py-1 flex justify-end">
-        <button
-          onClick={onToggleCollapsed}
-          className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-notion-hover transition-colors"
-          title="Collapse sidebar"
-        >
-          <PanelLeft className="w-4 h-4 text-notion-icon" />
-        </button>
-      </div>
-
       {/* Notes Section */}
-      <div className="px-2">
+      <div className="px-2 mt-2">
         <button
           onClick={() => onChangeSection('notes')}
           className={cn(
@@ -141,43 +181,38 @@ export function Sidebar({
       {/* Divider */}
       <div className="mx-3 my-2 border-t border-notion-divider" />
 
-      {/* Notes List (Contextual - only when Notes section is active) */}
-      {activeSection === 'notes' && (
-        <>
-          {/* Pages Section Header */}
-          <div className="flex items-center justify-between px-3 py-1.5">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              Pages
-            </span>
-          </div>
+      {/* Notes List - ALWAYS visible (not dependent on activeSection) */}
+      <>
+        {/* Pages Section Header */}
+        <div className="flex items-center justify-between px-3 py-1.5">
+          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+            Pages
+          </span>
+        </div>
 
-          {/* Pages Tree */}
-          <div className="flex-1 overflow-y-auto custom-scrollbar">
-            <PageTree
-              pages={pages}
-              selectedPageId={selectedPageId}
-              onSelect={onSelectPage}
-              onAddPage={onAddPage}
-              onDelete={onDeletePage}
-              onMovePage={onMovePage}
-            />
-          </div>
+        {/* Pages Tree */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
+          <PageTree
+            pages={pages}
+            selectedPageId={selectedPageId}
+            onSelect={onSelectPage}
+            onAddPage={onAddPage}
+            onDelete={onDeletePage}
+            onMovePage={onMovePage}
+          />
+        </div>
 
-          {/* New Page Button */}
-          <div className="px-2 py-2">
-            <button
-              onClick={() => onAddPage()}
-              className="sidebar-item w-full"
-            >
-              <Plus className="w-4 h-4 text-notion-icon" />
-              <span>New page</span>
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Spacer when AI section is active */}
-      {activeSection === 'ai' && <div className="flex-1" />}
+        {/* New Page Button */}
+        <div className="px-2 py-2">
+          <button
+            onClick={() => onAddPage()}
+            className="sidebar-item w-full"
+          >
+            <Plus className="w-4 h-4 text-notion-icon" />
+            <span>New page</span>
+          </button>
+        </div>
+      </>
 
       {/* Divider */}
       <div className="mx-3 my-2 border-t border-notion-divider" />
@@ -188,9 +223,16 @@ export function Sidebar({
           <Settings className="w-4 h-4 text-notion-icon" />
           <span>Settings</span>
         </button>
-        <button className="sidebar-item w-full">
-          <Trash2 className="w-4 h-4 text-notion-icon" />
-          <span>Trash</span>
+        <button onClick={onOpenTrash} className="sidebar-item w-full justify-between">
+          <div className="flex items-center gap-2">
+            <Trash2 className="w-4 h-4 text-notion-icon" />
+            <span>Trash</span>
+          </div>
+          {trashedPages.length > 0 && (
+            <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+              {trashedPages.length}
+            </span>
+          )}
         </button>
       </div>
 

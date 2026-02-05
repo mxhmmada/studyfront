@@ -11,8 +11,15 @@ export interface Page {
   title: string;
   icon: string;
   banner?: string | null;
+  bannerOffsetY?: number; // Cover vertical offset for repositioning
   parentId?: string | null;
+  workspaceId?: string; // Workspace this page belongs to
   blocks: Block[];
   createdAt: number;
   updatedAt: number;
+}
+
+export interface TrashedPage extends Page {
+  deletedAt: number;
+  originalParentId?: string | null;
 }
