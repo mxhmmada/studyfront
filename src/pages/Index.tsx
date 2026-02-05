@@ -4,15 +4,20 @@ import { PageEditor } from '@/components/PageEditor';
 import { EmptyState } from '@/components/EmptyState';
 import { SearchModal } from '@/components/SearchModal';
 import { SettingsModal } from '@/components/SettingsModal';
-import { InboxModal } from '@/components/InboxModal';
+import { NotesPage } from '@/components/NotesPage';
+import { StudyfrontAI } from '@/components/StudyfrontAI';
 import { usePages } from '@/hooks/usePages';
 import { useTheme } from '@/hooks/useTheme';
+
+type SidebarSection = 'notes' | 'ai';
+type NotesSubSection = 'overview' | 'notes' | 'practice' | 'exams' | 'coming-soon';
 
 const Index = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [inboxOpen, setInboxOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<SidebarSection>('notes');
+  const [notesSubSection, setNotesSubSection] = useState<NotesSubSection>('overview');
   
   const { isDarkMode, toggleDarkMode } = useTheme();
   
@@ -50,12 +55,48 @@ const Index = () => {
     );
   }
 
+  const handleSelectSection = (section: NotesSubSection) => {
+    setNotesSubSection(section);
+  };
+
+  const handleSelectPage = (id: string) => {
+    selectPage(id);
+    setNotesSubSection('notes');
+  };
+
+  // Render main content based on active section
+  const renderMainContent = () => {
+    if (activeSection === 'ai') {
+      return <StudyfrontAI />;
+    }
+
+    // Notes section
+    if (notesSubSection === 'overview') {
+      return <NotesPage onSelectSection={handleSelectSection} />;
+    }
+
+    // Notes sub-section with page editor
+    if (selectedPage) {
+      return (
+        <PageEditor
+          page={selectedPage}
+          pages={pages}
+          onUpdatePage={updatePage}
+          onAddPage={addPage}
+          onNavigateToPage={handleSelectPage}
+        />
+      );
+    }
+
+    return <EmptyState onCreatePage={() => addPage()} />;
+  };
+
   return (
     <div className="flex h-screen w-full bg-background">
       <Sidebar
         pages={pages}
         selectedPageId={selectedPageId}
-        onSelectPage={selectPage}
+        onSelectPage={handleSelectPage}
         onAddPage={addPage}
         onDeletePage={deletePage}
         onMovePage={movePage}
@@ -63,27 +104,23 @@ const Index = () => {
         onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
-        onOpenInbox={() => setInboxOpen(true)}
+        activeSection={activeSection}
+        onChangeSection={(section) => {
+          setActiveSection(section);
+          if (section === 'notes') {
+            setNotesSubSection('overview');
+          }
+        }}
       />
       
-      {selectedPage ? (
-        <PageEditor
-          page={selectedPage}
-          pages={pages}
-          onUpdatePage={updatePage}
-          onAddPage={addPage}
-          onNavigateToPage={selectPage}
-        />
-      ) : (
-        <EmptyState onCreatePage={() => addPage()} />
-      )}
+      {renderMainContent()}
 
       {/* Modals */}
       <SearchModal
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
         pages={pages}
-        onSelectPage={selectPage}
+        onSelectPage={handleSelectPage}
       />
       
       <SettingsModal
@@ -91,11 +128,6 @@ const Index = () => {
         onClose={() => setSettingsOpen(false)}
         isDarkMode={isDarkMode}
         onToggleDarkMode={toggleDarkMode}
-      />
-      
-      <InboxModal
-        isOpen={inboxOpen}
-        onClose={() => setInboxOpen(false)}
       />
     </div>
   );
