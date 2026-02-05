@@ -9,6 +9,7 @@ interface SidebarProps {
   onSelectPage: (id: string) => void;
   onAddPage: (parentId?: string) => void;
   onDeletePage: (id: string) => void;
+  onMovePage: (pageId: string, targetParentId: string | null) => void;
   isCollapsed: boolean;
   onToggleCollapsed: () => void;
   onOpenSearch: () => void;
@@ -21,6 +22,7 @@ export function Sidebar({
   onSelectPage,
   onAddPage,
   onDeletePage,
+  onMovePage,
   isCollapsed,
   onToggleCollapsed,
   onOpenSearch,
@@ -83,7 +85,7 @@ export function Sidebar({
 
       {/* Pages Tree */}
       <div className="flex-1 overflow-y-auto custom-scrollbar">
-        <PageTree pages={pages} selectedPageId={selectedPageId} onSelect={onSelectPage} onAddPage={onAddPage} onDelete={onDeletePage} />
+        <PageTree pages={pages} selectedPageId={selectedPageId} onSelect={onSelectPage} onAddPage={onAddPage} onDelete={onDeletePage} onMovePage={onMovePage} />
       </div>
     </div>;
 }

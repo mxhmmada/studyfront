@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
-import { ChevronRight, Plus, MoreHorizontal, Trash2, FileText } from 'lucide-react';
+import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
+import { ChevronRight, Plus, Trash2, FileText } from 'lucide-react';
 import { Page } from '@/types/models';
 import { getPageChildren } from '@/utils/pageHelpers';
 import { cn } from '@/lib/utils';
@@ -14,6 +15,9 @@ interface PageTreeItemProps {
   onSelect: (id: string) => void;
   onAddSubpage: (parentId: string) => void;
   onDelete: (id: string) => void;
+  index: number;
+  dragHandleProps?: any;
+  isDragging?: boolean;
 }
 
 function PageTreeItem({
@@ -26,6 +30,9 @@ function PageTreeItem({
   onSelect,
   onAddSubpage,
   onDelete,
+  index,
+  dragHandleProps,
+  isDragging,
 }: PageTreeItemProps) {
   const [showActions, setShowActions] = useState(false);
   const children = getPageChildren(pages, page.id);
@@ -34,7 +41,7 @@ function PageTreeItem({
   const isSelected = selectedPageId === page.id;
 
   return (
-    <div className="animate-fade-in">
+    <div className={cn("animate-fade-in", isDragging && "opacity-50")}>
       <div
         className={cn(
           "sidebar-item group relative",
@@ -44,6 +51,7 @@ function PageTreeItem({
         onClick={() => onSelect(page.id)}
         onMouseEnter={() => setShowActions(true)}
         onMouseLeave={() => setShowActions(false)}
+        {...dragHandleProps}
       >
         {/* Expand/Collapse button */}
         <button
@@ -102,10 +110,10 @@ function PageTreeItem({
         </div>
       </div>
 
-      {/* Children */}
+      {/* Children (non-draggable nested items) */}
       {hasChildren && isExpanded && (
         <div>
-          {children.map(child => (
+          {children.map((child, childIndex) => (
             <PageTreeItem
               key={child.id}
               page={child}
@@ -117,6 +125,7 @@ function PageTreeItem({
               onSelect={onSelect}
               onAddSubpage={onAddSubpage}
               onDelete={onDelete}
+              index={childIndex}
             />
           ))}
         </div>
@@ -131,10 +140,12 @@ interface PageTreeProps {
   onSelect: (id: string) => void;
   onAddPage: (parentId?: string) => void;
   onDelete: (id: string) => void;
+  onMovePage: (pageId: string, targetParentId: string | null) => void;
 }
 
-export function PageTree({ pages, selectedPageId, onSelect, onAddPage, onDelete }: PageTreeProps) {
+export function PageTree({ pages, selectedPageId, onSelect, onAddPage, onDelete, onMovePage }: PageTreeProps) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [dragOverPageId, setDragOverPageId] = useState<string | null>(null);
 
   // Root level pages (no parent)
   const rootPages = useMemo(() => pages.filter(p => !p.parentId), [pages]);
@@ -149,6 +160,52 @@ export function PageTree({ pages, selectedPageId, onSelect, onAddPage, onDelete 
       }
       return next;
     });
+  };
+
+  // Get all descendant IDs of a page (to prevent dropping into own children)
+  const getDescendantIds = (pageId: string): Set<string> => {
+    const descendants = new Set<string>();
+    const collectDescendants = (id: string) => {
+      const children = pages.filter(p => p.parentId === id);
+      children.forEach(child => {
+        descendants.add(child.id);
+        collectDescendants(child.id);
+      });
+    };
+    collectDescendants(pageId);
+    return descendants;
+  };
+
+  const handleDragEnd = (result: DropResult) => {
+    setDragOverPageId(null);
+    
+    if (!result.destination) return;
+
+    const draggedPageId = result.draggableId;
+    const destinationId = result.destination.droppableId;
+    
+    // Get the dragged page
+    const draggedPage = pages.find(p => p.id === draggedPageId);
+    if (!draggedPage) return;
+
+    // Prevent dropping into self or descendants
+    const descendants = getDescendantIds(draggedPageId);
+    if (destinationId !== 'root' && (destinationId === draggedPageId || descendants.has(destinationId))) {
+      return;
+    }
+
+    // Determine new parent
+    const newParentId = destinationId === 'root' ? null : destinationId;
+
+    // Only move if parent actually changed
+    if (draggedPage.parentId !== newParentId) {
+      onMovePage(draggedPageId, newParentId);
+      
+      // Expand the parent if we moved into a page
+      if (newParentId) {
+        setExpandedIds(prev => new Set([...prev, newParentId]));
+      }
+    }
   };
 
   if (rootPages.length === 0) {
@@ -167,21 +224,65 @@ export function PageTree({ pages, selectedPageId, onSelect, onAddPage, onDelete 
   }
 
   return (
-    <div className="py-1">
-      {rootPages.map(page => (
-        <PageTreeItem
-          key={page.id}
-          page={page}
-          pages={pages}
-          level={0}
-          selectedPageId={selectedPageId}
-          expandedIds={expandedIds}
-          onToggleExpand={toggleExpand}
-          onSelect={onSelect}
-          onAddSubpage={onAddPage}
-          onDelete={onDelete}
-        />
+    <DragDropContext onDragEnd={handleDragEnd}>
+      <Droppable droppableId="root" type="page">
+        {(provided, snapshot) => (
+          <div 
+            ref={provided.innerRef}
+            {...provided.droppableProps}
+            className={cn(
+              "py-1 min-h-[50px] transition-colors",
+              snapshot.isDraggingOver && "bg-primary/5"
+            )}
+          >
+            {rootPages.map((page, index) => (
+              <Draggable key={page.id} draggableId={page.id} index={index}>
+                {(provided, snapshot) => (
+                  <div
+                    ref={provided.innerRef}
+                    {...provided.draggableProps}
+                  >
+                    <PageTreeItem
+                      page={page}
+                      pages={pages}
+                      level={0}
+                      selectedPageId={selectedPageId}
+                      expandedIds={expandedIds}
+                      onToggleExpand={toggleExpand}
+                      onSelect={onSelect}
+                      onAddSubpage={onAddPage}
+                      onDelete={onDelete}
+                      index={index}
+                      dragHandleProps={provided.dragHandleProps}
+                      isDragging={snapshot.isDragging}
+                    />
+                  </div>
+                )}
+              </Draggable>
+            ))}
+            {provided.placeholder}
+          </div>
+        )}
+      </Droppable>
+      
+      {/* Drop zones for each page (to nest into) */}
+      {pages.map(page => (
+        <Droppable key={page.id} droppableId={page.id} type="page">
+          {(provided, snapshot) => (
+            <div
+              ref={provided.innerRef}
+              {...provided.droppableProps}
+              className={cn(
+                "absolute inset-0 pointer-events-none transition-colors",
+                snapshot.isDraggingOver && "bg-primary/10"
+              )}
+              style={{ display: 'none' }}
+            >
+              {provided.placeholder}
+            </div>
+          )}
+        </Droppable>
       ))}
-    </div>
+    </DragDropContext>
   );
 }

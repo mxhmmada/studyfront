@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, createRef } from 'react';
+import { useState, useCallback, useEffect, useRef, createRef, forwardRef, useImperativeHandle } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { Plus } from 'lucide-react';
 import { Page, Block } from '@/types/models';
@@ -10,11 +10,29 @@ interface BlockEditorProps {
   onUpdatePage: (page: Page) => void;
 }
 
-export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
+export interface BlockEditorRef {
+  focusFirstBlock: () => void;
+}
+
+export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page, onUpdatePage }, ref) => {
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const [focusAtEnd, setFocusAtEnd] = useState(false);
+  const [lastCreatedBlockId, setLastCreatedBlockId] = useState<string | null>(null);
   const blockRefs = useRef<Map<string, React.RefObject<BlockEditorItemRef>>>(new Map());
+
+  // Expose focusFirstBlock method
+  useImperativeHandle(ref, () => ({
+    focusFirstBlock: () => {
+      if (page.blocks.length > 0) {
+        const firstBlock = page.blocks[0];
+        const blockRef = blockRefs.current.get(firstBlock.id);
+        if (blockRef?.current) {
+          blockRef.current.focus(false);
+        }
+      }
+    }
+  }));
 
   // Create or get ref for a block
   const getBlockRef = (blockId: string) => {
@@ -70,11 +88,19 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
     onUpdatePage({ ...page, blocks: newBlocks });
   }, [page, onUpdatePage]);
 
+  const changeBlockType = useCallback((blockId: string, newType: Block['type']) => {
+    const newBlocks = page.blocks.map(b => 
+      b.id === blockId ? { ...b, type: newType } : b
+    );
+    onUpdatePage({ ...page, blocks: newBlocks });
+  }, [page, onUpdatePage]);
+
   const deleteBlock = useCallback((blockId: string) => {
     if (page.blocks.length <= 1) {
       // Don't delete the last block, just clear it
-      const newBlocks = [createNewBlock('text')];
-      onUpdatePage({ ...page, blocks: newBlocks });
+      const newBlock = createNewBlock('text');
+      setLastCreatedBlockId(newBlock.id);
+      onUpdatePage({ ...page, blocks: [newBlock] });
       return;
     }
     const newBlocks = page.blocks.filter(b => b.id !== blockId);
@@ -83,6 +109,7 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
 
   const addBlock = useCallback((type: Block['type'] = 'text', content = '') => {
     const newBlock = createNewBlock(type, content);
+    setLastCreatedBlockId(newBlock.id);
     onUpdatePage({ ...page, blocks: [...page.blocks, newBlock] });
     setFocusIndex(page.blocks.length);
   }, [page, onUpdatePage]);
@@ -91,6 +118,7 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
     const newBlock = createNewBlock(type);
     const newBlocks = [...page.blocks];
     newBlocks.splice(index + 1, 0, newBlock);
+    setLastCreatedBlockId(newBlock.id);
     onUpdatePage({ ...page, blocks: newBlocks });
     // Focus the new block
     setFocusIndex(index + 1);
@@ -129,6 +157,25 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
     onUpdatePage({ ...page, blocks: items });
   }, [page, onUpdatePage]);
 
+  // Determine if a block should show placeholder
+  const shouldShowPlaceholder = (block: Block, index: number): boolean => {
+    // Only show placeholder on empty blocks
+    if (block.content !== '') return false;
+    
+    // Show placeholder on the last empty block OR the most recently created empty block
+    if (block.id === lastCreatedBlockId) return true;
+    
+    // Also show on last block if it's empty and there's no recently created block
+    const isLastBlock = index === page.blocks.length - 1;
+    if (isLastBlock && !lastCreatedBlockId) return true;
+    
+    // Check if last created block still exists, if not, show placeholder on last empty block
+    const lastCreatedStillExists = page.blocks.some(b => b.id === lastCreatedBlockId);
+    if (!lastCreatedStillExists && isLastBlock) return true;
+    
+    return false;
+  };
+
   return (
     <div className="mt-4">
       <DragDropContext onDragEnd={onDragEnd}>
@@ -154,8 +201,10 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
                         onDelete={() => deleteBlock(block.id)}
                         onAddAfter={(type) => addBlockAfter(index, type)}
                         onMergeWithPrevious={index > 0 ? () => mergeWithPrevious(index) : undefined}
+                        onChangeType={(type) => changeBlockType(block.id, type)}
                         dragHandleProps={provided.dragHandleProps}
                         isDragging={snapshot.isDragging}
+                        showPlaceholder={shouldShowPlaceholder(block, index)}
                       />
                     </div>
                   )}
@@ -186,4 +235,6 @@ export function BlockEditor({ page, onUpdatePage }: BlockEditorProps) {
       </div>
     </div>
   );
-}
+});
+
+BlockEditor.displayName = 'BlockEditor';

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Search, FileText, X } from 'lucide-react';
 import { Page } from '@/types/models';
 import { cn } from '@/lib/utils';
@@ -10,17 +10,65 @@ interface SearchModalProps {
   onSelectPage: (pageId: string) => void;
 }
 
+interface SearchResult {
+  page: Page;
+  matchType: 'title' | 'content';
+  snippet?: string;
+  matchIndex?: number;
+}
+
 export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Filter pages based on search query
-  const filteredPages = query
-    ? pages.filter(p => 
-        p.title.toLowerCase().includes(query.toLowerCase())
-      )
-    : pages.slice(0, 10); // Show recent pages when no query
+  // Search pages by title and content
+  const searchResults = useMemo((): SearchResult[] => {
+    if (!query.trim()) {
+      // Show recent pages when no query
+      return pages.slice(0, 10).map(page => ({ page, matchType: 'title' as const }));
+    }
+
+    const lowerQuery = query.toLowerCase();
+    const results: SearchResult[] = [];
+
+    for (const page of pages) {
+      // Check title match
+      const titleLower = page.title.toLowerCase();
+      if (titleLower.includes(lowerQuery)) {
+        results.push({ page, matchType: 'title' });
+        continue;
+      }
+
+      // Check content match
+      const allContent = page.blocks
+        .filter(b => b.type !== 'image' && b.type !== 'divider')
+        .map(b => b.content)
+        .join(' ');
+      
+      const contentLower = allContent.toLowerCase();
+      const matchIndex = contentLower.indexOf(lowerQuery);
+      
+      if (matchIndex !== -1) {
+        // Extract snippet around the match
+        const snippetStart = Math.max(0, matchIndex - 30);
+        const snippetEnd = Math.min(allContent.length, matchIndex + query.length + 50);
+        let snippet = allContent.slice(snippetStart, snippetEnd);
+        
+        if (snippetStart > 0) snippet = '...' + snippet;
+        if (snippetEnd < allContent.length) snippet = snippet + '...';
+        
+        results.push({ 
+          page, 
+          matchType: 'content', 
+          snippet,
+          matchIndex: matchIndex - snippetStart + (snippetStart > 0 ? 3 : 0)
+        });
+      }
+    }
+
+    return results;
+  }, [pages, query]);
 
   // Focus input when modal opens
   useEffect(() => {
@@ -40,7 +88,7 @@ export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModa
         case 'ArrowDown':
           e.preventDefault();
           setSelectedIndex(prev => 
-            prev < filteredPages.length - 1 ? prev + 1 : prev
+            prev < searchResults.length - 1 ? prev + 1 : prev
           );
           break;
         case 'ArrowUp':
@@ -49,8 +97,8 @@ export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModa
           break;
         case 'Enter':
           e.preventDefault();
-          if (filteredPages[selectedIndex]) {
-            onSelectPage(filteredPages[selectedIndex].id);
+          if (searchResults[selectedIndex]) {
+            onSelectPage(searchResults[selectedIndex].page.id);
             onClose();
           }
           break;
@@ -63,12 +111,58 @@ export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModa
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, filteredPages, selectedIndex, onSelectPage, onClose]);
+  }, [isOpen, searchResults, selectedIndex, onSelectPage, onClose]);
 
   // Reset selected index when filtered results change
   useEffect(() => {
     setSelectedIndex(0);
   }, [query]);
+
+  // Highlight matched text in snippet
+  const highlightMatch = (text: string, matchIndex?: number) => {
+    if (!query || matchIndex === undefined) {
+      return <span>{text}</span>;
+    }
+
+    const before = text.slice(0, matchIndex);
+    const match = text.slice(matchIndex, matchIndex + query.length);
+    const after = text.slice(matchIndex + query.length);
+
+    return (
+      <>
+        <span>{before}</span>
+        <mark className="bg-primary/20 text-foreground rounded px-0.5">{match}</mark>
+        <span>{after}</span>
+      </>
+    );
+  };
+
+  // Highlight title matches
+  const highlightTitle = (title: string) => {
+    if (!query.trim()) {
+      return <span>{title || 'Untitled'}</span>;
+    }
+
+    const lowerTitle = title.toLowerCase();
+    const lowerQuery = query.toLowerCase();
+    const matchIndex = lowerTitle.indexOf(lowerQuery);
+
+    if (matchIndex === -1) {
+      return <span>{title || 'Untitled'}</span>;
+    }
+
+    const before = title.slice(0, matchIndex);
+    const match = title.slice(matchIndex, matchIndex + query.length);
+    const after = title.slice(matchIndex + query.length);
+
+    return (
+      <>
+        <span>{before}</span>
+        <mark className="bg-primary/20 text-foreground rounded px-0.5">{match}</mark>
+        <span>{after}</span>
+      </>
+    );
+  };
 
   if (!isOpen) return null;
 
@@ -93,7 +187,7 @@ export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModa
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search pages..."
+            placeholder="Search pages and content..."
             className="flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
           />
           <button 
@@ -106,29 +200,34 @@ export function SearchModal({ isOpen, onClose, pages, onSelectPage }: SearchModa
 
         {/* Results */}
         <div className="max-h-[50vh] overflow-y-auto custom-scrollbar">
-          {filteredPages.length > 0 ? (
+          {searchResults.length > 0 ? (
             <div className="py-2">
-              {filteredPages.map((page, index) => (
+              {searchResults.map((result, index) => (
                 <button
-                  key={page.id}
+                  key={result.page.id}
                   onClick={() => {
-                    onSelectPage(page.id);
+                    onSelectPage(result.page.id);
                     onClose();
                   }}
                   className={cn(
-                    "w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors",
+                    "w-full flex items-start gap-3 px-4 py-2.5 text-left transition-colors",
                     index === selectedIndex 
                       ? "bg-notion-selected" 
                       : "hover:bg-notion-hover"
                   )}
                 >
-                  <span className="text-xl flex-shrink-0">{page.icon}</span>
+                  <span className="text-xl flex-shrink-0 mt-0.5">{result.page.icon}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">
-                      {page.title || 'Untitled'}
+                      {highlightTitle(result.page.title)}
                     </p>
+                    {result.snippet && (
+                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                        {highlightMatch(result.snippet, result.matchIndex)}
+                      </p>
+                    )}
                   </div>
-                  <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                  <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5" />
                 </button>
               ))}
             </div>
