@@ -7,9 +7,7 @@ import { PageTree } from './PageTree';
 import { WorkspaceSelector } from './WorkspaceSelector';
 import { ProfilePopover } from './ProfilePopover';
 import { cn } from '@/lib/utils';
-
 type SidebarSection = 'notes' | 'ai';
-
 interface SidebarProps {
   pages: Page[];
   trashedPages: TrashedPage[];
@@ -28,7 +26,6 @@ interface SidebarProps {
   currentWorkspaceId: string;
   onWorkspaceChange: (workspaceId: string) => void;
 }
-
 export function Sidebar({
   pages,
   trashedPages,
@@ -45,7 +42,7 @@ export function Sidebar({
   activeSection,
   onChangeSection,
   currentWorkspaceId,
-  onWorkspaceChange,
+  onWorkspaceChange
 }: SidebarProps) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>(() => {
     const stored = loadWorkspaces();
@@ -69,76 +66,43 @@ export function Sidebar({
     saveCurrentWorkspaceId(currentWorkspace.id);
     onWorkspaceChange(currentWorkspace.id);
   }, [currentWorkspace.id, onWorkspaceChange]);
-
   const handleSelectWorkspace = (workspace: Workspace) => {
     setCurrentWorkspace(workspace);
   };
-
   const handleAddWorkspace = (workspace: Workspace) => {
     setWorkspaces(prev => [...prev, workspace]);
     setCurrentWorkspace(workspace);
   };
-
   const handleAddAccount = () => {
     console.log('Add account clicked');
   };
-
   if (isCollapsed) {
-    return (
-      <div className={cn(
-        "w-12 h-screen bg-sidebar border-r border-sidebar-border flex flex-col items-center py-3 gap-2",
-        "transition-all duration-200 ease-in-out"
-      )}>
-        <button
-          onClick={onToggleCollapsed}
-          className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-notion-hover transition-colors"
-          title="Expand sidebar"
-        >
+    return <div className={cn("w-12 h-screen bg-sidebar border-r border-sidebar-border flex flex-col items-center py-3 gap-2", "transition-all duration-200 ease-in-out")}>
+        <button onClick={onToggleCollapsed} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-notion-hover transition-colors" title="Expand sidebar">
           <PanelLeft className="w-4 h-4 text-notion-icon" />
         </button>
-      </div>
-    );
+      </div>;
   }
-
-  return (
-    <div className={cn(
-      "w-60 h-screen bg-sidebar border-r border-sidebar-border flex flex-col custom-scrollbar overflow-hidden",
-      "transition-all duration-200 ease-in-out"
-    )}>
+  return <div className={cn("w-60 h-screen bg-sidebar border-r border-sidebar-border flex flex-col custom-scrollbar overflow-hidden", "transition-all duration-200 ease-in-out")}>
       {/* Header: Toggle Button + Logo */}
       <div className="flex items-center gap-2 px-3 py-3 border-b border-sidebar-border">
-        <button
-          onClick={onToggleCollapsed}
-          className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-notion-hover transition-colors flex-shrink-0"
-          title="Collapse sidebar"
-        >
+        <button onClick={onToggleCollapsed} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-notion-hover transition-colors flex-shrink-0" title="Collapse sidebar">
           <PanelLeft className="w-4 h-4 text-notion-icon" />
         </button>
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <BookOpen className="w-5 h-5 text-primary flex-shrink-0" />
-          <span className="font-semibold text-foreground truncate">Study Front</span>
+          <span className="font-semibold text-foreground truncate font-serif">Study Front</span>
         </div>
       </div>
 
       {/* Workspace Selector */}
       <div className="px-2 pt-2">
-        <WorkspaceSelector
-          workspaces={workspaces}
-          currentWorkspace={currentWorkspace}
-          onSelectWorkspace={handleSelectWorkspace}
-          onAddWorkspace={handleAddWorkspace}
-        />
+        <WorkspaceSelector workspaces={workspaces} currentWorkspace={currentWorkspace} onSelectWorkspace={handleSelectWorkspace} onAddWorkspace={handleAddWorkspace} />
       </div>
 
       {/* Notes Section */}
       <div className="px-2 mt-2">
-        <button
-          onClick={() => onChangeSection('notes')}
-          className={cn(
-            "sidebar-item w-full",
-            activeSection === 'notes' && "sidebar-item-active"
-          )}
-        >
+        <button onClick={() => onChangeSection('notes')} className={cn("sidebar-item w-full", activeSection === 'notes' && "sidebar-item-active")}>
           <FileText className="w-4 h-4 text-notion-icon" />
           <div className="flex-1 text-left">
             <span className="block">Notes</span>
@@ -166,13 +130,7 @@ export function Sidebar({
 
       {/* Studyfront AI */}
       <div className="px-2">
-        <button
-          onClick={() => onChangeSection('ai')}
-          className={cn(
-            "sidebar-item w-full",
-            activeSection === 'ai' && "sidebar-item-active"
-          )}
-        >
+        <button onClick={() => onChangeSection('ai')} className={cn("sidebar-item w-full", activeSection === 'ai' && "sidebar-item-active")}>
           <Sparkles className="w-4 h-4 text-notion-icon" />
           <span>Studyfront AI</span>
         </button>
@@ -192,22 +150,12 @@ export function Sidebar({
 
         {/* Pages Tree */}
         <div className="flex-1 overflow-y-auto custom-scrollbar">
-          <PageTree
-            pages={pages}
-            selectedPageId={selectedPageId}
-            onSelect={onSelectPage}
-            onAddPage={onAddPage}
-            onDelete={onDeletePage}
-            onMovePage={onMovePage}
-          />
+          <PageTree pages={pages} selectedPageId={selectedPageId} onSelect={onSelectPage} onAddPage={onAddPage} onDelete={onDeletePage} onMovePage={onMovePage} />
         </div>
 
         {/* New Page Button */}
         <div className="px-2 py-2">
-          <button
-            onClick={() => onAddPage()}
-            className="sidebar-item w-full"
-          >
+          <button onClick={() => onAddPage()} className="sidebar-item w-full">
             <Plus className="w-4 h-4 text-notion-icon" />
             <span>New page</span>
           </button>
@@ -228,11 +176,9 @@ export function Sidebar({
             <Trash2 className="w-4 h-4 text-notion-icon" />
             <span>Trash</span>
           </div>
-          {trashedPages.length > 0 && (
-            <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+          {trashedPages.length > 0 && <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
               {trashedPages.length}
-            </span>
-          )}
+            </span>}
         </button>
       </div>
 
@@ -241,13 +187,7 @@ export function Sidebar({
 
       {/* Profile Section */}
       <div className="px-2 pb-2">
-        <ProfilePopover
-          accounts={accounts}
-          currentAccount={currentAccount}
-          onSelectAccount={setCurrentAccount}
-          onAddAccount={handleAddAccount}
-        />
+        <ProfilePopover accounts={accounts} currentAccount={currentAccount} onSelectAccount={setCurrentAccount} onAddAccount={handleAddAccount} />
       </div>
-    </div>
-  );
+    </div>;
 }
