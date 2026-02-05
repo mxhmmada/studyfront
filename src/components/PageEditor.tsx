@@ -1,24 +1,27 @@
-import { useState, useRef, useEffect, KeyboardEvent } from 'react';
-import { Image, Trash2, RefreshCw, Upload, MoreHorizontal } from 'lucide-react';
+import { useState, useRef, KeyboardEvent } from 'react';
+import { Image, Upload, MoreHorizontal } from 'lucide-react';
 import { Page } from '@/types/models';
 import { FullEmojiPicker } from './FullEmojiPicker';
 import { BlockEditor, BlockEditorRef } from './BlockEditor';
 import { PageStylePanel, PageStyle } from './PageStylePanel';
+import { CoverControls } from './CoverControls';
 import { cn } from '@/lib/utils';
 
 interface PageEditorProps {
   page: Page;
   pages: Page[];
   onUpdatePage: (page: Page) => void;
+  onAddPage: (parentId?: string) => Page;
+  onNavigateToPage: (pageId: string) => void;
 }
 
-export function PageEditor({ page, pages, onUpdatePage }: PageEditorProps) {
+export function PageEditor({ page, pages, onUpdatePage, onAddPage, onNavigateToPage }: PageEditorProps) {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showBannerOptions, setShowBannerOptions] = useState(false);
   const [showStylePanel, setShowStylePanel] = useState(false);
   const [pageStyle, setPageStyle] = useState<PageStyle>({ typography: 'default', width: 'medium' });
+  const [coverOffsetY, setCoverOffsetY] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const replaceInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const blockEditorRef = useRef<BlockEditorRef>(null);
 
@@ -44,25 +47,20 @@ export function PageEditor({ page, pages, onUpdatePage }: PageEditorProps) {
       const reader = new FileReader();
       reader.onload = (event) => {
         onUpdatePage({ ...page, banner: event.target?.result as string });
+        setCoverOffsetY(0); // Reset offset for new image
       };
       reader.readAsDataURL(file);
     }
     setShowBannerOptions(false);
   };
 
-  const handleBannerReplace = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        onUpdatePage({ ...page, banner: event.target?.result as string });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
   const removeBanner = () => {
     onUpdatePage({ ...page, banner: null });
+    setCoverOffsetY(0);
+  };
+
+  const handleCoverReposition = (offsetY: number) => {
+    setCoverOffsetY(offsetY);
   };
 
   const handleStyleUpdate = (style: Partial<PageStyle>) => {
@@ -98,32 +96,23 @@ export function PageEditor({ page, pages, onUpdatePage }: PageEditorProps) {
             src={page.banner} 
             alt="Page banner" 
             className="w-full h-48 object-cover"
+            style={{ objectPosition: `center ${50 + coverOffsetY}%` }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-background/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-background/20 to-transparent pointer-events-none" />
           
-          {/* Hover controls - top right */}
-          <div className="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button
-              onClick={() => replaceInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-background/90 hover:bg-background rounded-md shadow-sm transition-colors"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>Replace</span>
-            </button>
-            <button
-              onClick={removeBanner}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-background/90 hover:bg-destructive/10 hover:text-destructive rounded-md shadow-sm transition-colors"
-            >
-              <Trash2 className="w-3 h-3" />
-              <span>Delete</span>
-            </button>
-          </div>
+          <CoverControls
+            hasCover={true}
+            onReplace={() => fileInputRef.current?.click()}
+            onDelete={removeBanner}
+            onReposition={handleCoverReposition}
+            currentOffsetY={coverOffsetY}
+          />
           
           <input
-            ref={replaceInputRef}
+            ref={fileInputRef}
             type="file"
             accept="image/*"
-            onChange={handleBannerReplace}
+            onChange={handleBannerUpload}
             className="hidden"
           />
         </div>
@@ -222,7 +211,10 @@ export function PageEditor({ page, pages, onUpdatePage }: PageEditorProps) {
         <BlockEditor
           ref={blockEditorRef}
           page={page}
+          pages={pages}
           onUpdatePage={onUpdatePage}
+          onAddPage={onAddPage}
+          onNavigateToPage={onNavigateToPage}
         />
       </div>
 
