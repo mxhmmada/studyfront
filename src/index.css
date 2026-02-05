@@ -127,7 +127,7 @@
 
   /* Notion-style page title */
   .page-title {
-    @apply text-4xl font-bold outline-none border-none bg-transparent w-full;
+    @apply text-4xl font-bold outline-none border-none bg-transparent w-full pl-8;
     @apply placeholder:text-[hsl(var(--notion-placeholder))];
   }
 
