@@ -20,43 +20,34 @@ export function usePages(workspaceId?: string) {
     const storedTrash = loadTrash();
     const storedSelectedId = loadSelectedPageId();
     
-    // Assign orphan pages (no workspaceId) to the current workspace and persist
-    let needsSave = false;
-    const fixedPages = storedPages.map(p => {
-      if (!p.workspaceId) {
-        needsSave = true;
-        return { ...p, workspaceId };
-      }
-      return p;
-    });
-    const fixedTrash = storedTrash.map(p => {
-      if (!p.workspaceId) {
-        needsSave = true;
-        return { ...p, workspaceId };
-      }
-      return p;
-    });
-    if (needsSave) {
-      savePages(fixedPages);
-      saveTrash(fixedTrash);
-    }
-
-    // Filter pages strictly by workspace
+    // Filter pages by workspace if workspaceId is provided
     const workspacePages = workspaceId 
-      ? fixedPages.filter(p => p.workspaceId === workspaceId)
-      : fixedPages;
+      ? storedPages.filter(p => p.workspaceId === workspaceId || !p.workspaceId)
+      : storedPages;
     
     const workspaceTrash = workspaceId
-      ? fixedTrash.filter(p => p.workspaceId === workspaceId)
-      : fixedTrash;
+      ? storedTrash.filter(p => p.workspaceId === workspaceId || !p.workspaceId)
+      : storedTrash;
     
-    // Never auto-create pages — only load what exists
-    setPages(workspacePages);
+    if (workspacePages.length === 0) {
+      // Create a welcome page if no pages exist
+      const welcomePage = createNewPage();
+      welcomePage.title = 'Welcome to Notes';
+      welcomePage.icon = '👋';
+      welcomePage.workspaceId = workspaceId;
+      welcomePage.blocks = [
+        { id: 'welcome-1', type: 'text', content: 'This is your personal workspace. Start typing here...' }
+      ];
+      setPages([welcomePage]);
+      setSelectedPageId(welcomePage.id);
+    } else {
+      setPages(workspacePages);
+      // Only select stored page if it belongs to this workspace
+      const validSelectedId = workspacePages.find(p => p.id === storedSelectedId)?.id;
+      setSelectedPageId(validSelectedId || workspacePages[0]?.id || null);
+    }
+    
     setTrashedPages(workspaceTrash);
-    
-    // Only select stored page if it belongs to this workspace
-    const validSelectedId = workspacePages.find(p => p.id === storedSelectedId)?.id;
-    setSelectedPageId(validSelectedId || workspacePages[0]?.id || null);
     setIsLoaded(true);
   }, [workspaceId]);
 
