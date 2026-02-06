@@ -78,7 +78,6 @@ const Index = () => {
 
   const handleSelectPage = (id: string) => {
     selectPage(id);
-    setActiveSection('notes'); // Always switch back to notes when selecting a page
     setNotesSubSection('notes');
     setMainView('content');
   };
