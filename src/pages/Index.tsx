@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { PageEditor } from '@/components/PageEditor';
 import { EmptyState } from '@/components/EmptyState';
@@ -14,8 +14,9 @@ import { useWorkspaces } from '@/hooks/useWorkspaces';
 import { useDatabasePages } from '@/hooks/useDatabasePages';
 import { useTabs } from '@/hooks/useTabs';
 import { useTheme } from '@/hooks/useTheme';
-import { useState } from 'react';
 import { NotesSubSection } from '@/types/tabs';
+import { Page } from '@/types/models';
+import { v4 as uuidv4 } from 'uuid';
 
 const Index = () => {
   const { user, profile, loading: authLoading, signIn, signUp, signOut, isAuthenticated } = useAuth();
@@ -37,11 +38,14 @@ const Index = () => {
     addTab,
     closeTab,
     switchTab,
+    openPageTab,
+    openAITab,
     setSection,
     setSubSection,
     setMainView,
     setSelectedPageId,
     setWorkspaceId,
+    updateTab,
     updateTabLabel,
   } = useTabs(currentWorkspaceId, currentWorkspace?.name || 'Notes');
 
@@ -123,12 +127,13 @@ const Index = () => {
     );
   }
 
+  // When a page is selected from sidebar → open as a tab
   const handleSelectPage = (id: string) => {
+    const page = pages.find(p => p.id === id);
+    if (page) {
+      openPageTab(effectiveWorkspaceId, id, page.title || 'Untitled', page.icon || '📄');
+    }
     selectPage(id);
-    setSelectedPageId(id);
-    setSection('notes');
-    setSubSection('notes');
-    setMainView('content');
   };
 
   const handleSelectSection = (section: NotesSubSection) => {
@@ -153,12 +158,56 @@ const Index = () => {
     if (trashedPages.length === 1) setMainView('content');
   };
 
-  const handleAddTab = () => {
-    const ws = currentWorkspace;
-    addTab(currentWorkspaceId, ws?.name || 'New Tab');
+  // Add subpage: creates child page AND inserts page block into parent
+  const handleAddSubpage = (parentId: string) => {
+    const childId = uuidv4();
+    const newPage = addPage(parentId, childId);
+
+    // Insert a page block referencing the child into the parent
+    const parentPage = pages.find(p => p.id === parentId);
+    if (parentPage) {
+      const pageBlock = { id: uuidv4(), type: 'page' as const, content: childId };
+      updatePage({
+        ...parentPage,
+        blocks: [...parentPage.blocks, pageBlock],
+      });
+    }
+
+    // Open the new page as a tab
+    openPageTab(effectiveWorkspaceId, childId, newPage.title || 'Untitled', newPage.icon || '📄');
   };
 
-  // Render main content
+  const handleAddTab = () => {
+    // Default: open a new Notes overview tab
+    addTab(effectiveWorkspaceId, currentWorkspace?.name || 'New Tab', {
+      type: 'section',
+      icon: '📝',
+    });
+  };
+
+  const handleUpdatePage = (updatedPage: Page) => {
+    updatePage(updatedPage);
+    // If the updated page is in an active tab, sync the tab label/icon
+    tabs.forEach(tab => {
+      if (tab.type === 'page' && tab.selectedPageId === updatedPage.id) {
+        updateTab(tab.id, {
+          label: updatedPage.title || 'Untitled',
+          icon: updatedPage.icon || '📄',
+        });
+      }
+    });
+  };
+
+  const handleSidebarSectionChange = (section: 'notes' | 'ai') => {
+    if (section === 'ai') {
+      openAITab(effectiveWorkspaceId);
+    } else {
+      setSection(section);
+      setSubSection('overview');
+    }
+  };
+
+  // Render main content based on active tab
   const renderMainContent = () => {
     if (activeTab.mainView === 'trash') {
       return (
@@ -170,21 +219,52 @@ const Index = () => {
       );
     }
 
-    if (activeTab.section === 'ai') {
+    // AI tab
+    if (activeTab.type === 'ai' || activeTab.section === 'ai') {
       return <StudyfrontAI />;
     }
 
+    // Page tab
+    if (activeTab.type === 'page' && activeTab.selectedPageId) {
+      const page = pages.find(p => p.id === activeTab.selectedPageId);
+      if (page) {
+        return (
+          <PageEditor
+            page={page}
+            pages={pages}
+            onUpdatePage={handleUpdatePage}
+            onAddPage={(parentId) => {
+              if (parentId) {
+                handleAddSubpage(parentId);
+                return pages[pages.length - 1]; // Return last added page
+              }
+              return addPage();
+            }}
+            onNavigateToPage={handleSelectPage}
+          />
+        );
+      }
+    }
+
+    // Section tab (overview or notes list)
     if (activeTab.subSection === 'overview') {
       return <NotesPage onSelectSection={handleSelectSection} />;
     }
 
+    // Fallback: if selectedPage exists
     if (selectedPage) {
       return (
         <PageEditor
           page={selectedPage}
           pages={pages}
-          onUpdatePage={updatePage}
-          onAddPage={addPage}
+          onUpdatePage={handleUpdatePage}
+          onAddPage={(parentId) => {
+            if (parentId) {
+              handleAddSubpage(parentId);
+              return pages[pages.length - 1];
+            }
+            return addPage();
+          }}
           onNavigateToPage={handleSelectPage}
         />
       );
@@ -195,11 +275,10 @@ const Index = () => {
 
   return (
     <div className="flex flex-col h-screen w-full bg-background">
-      {/* Tab Bar */}
+      {/* Global Top Bar — ALWAYS visible */}
       <TabBar
         tabs={tabs}
         activeTabId={activeTabId}
-        workspaces={workspaces}
         onSwitchTab={switchTab}
         onCloseTab={closeTab}
         onAddTab={handleAddTab}
@@ -209,9 +288,16 @@ const Index = () => {
         <Sidebar
           pages={pages}
           trashedPages={trashedPages}
-          selectedPageId={selectedPageId}
+          selectedPageId={activeTab.selectedPageId || selectedPageId}
           onSelectPage={handleSelectPage}
-          onAddPage={addPage}
+          onAddPage={(parentId) => {
+            if (parentId) {
+              handleAddSubpage(parentId);
+            } else {
+              const newPage = addPage();
+              openPageTab(effectiveWorkspaceId, newPage.id, newPage.title || 'Untitled', newPage.icon || '📄');
+            }
+          }}
           onDeletePage={deletePage}
           onMovePage={movePage}
           isCollapsed={sidebarCollapsed}
@@ -220,10 +306,7 @@ const Index = () => {
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenTrash={() => setMainView('trash')}
           activeSection={activeTab.section}
-          onChangeSection={(section) => {
-            setSection(section);
-            if (section === 'notes') setSubSection('overview');
-          }}
+          onChangeSection={handleSidebarSectionChange}
           workspaces={workspaces}
           currentWorkspace={currentWorkspace}
           onSelectWorkspace={handleWorkspaceChange}
