@@ -20,23 +20,25 @@ export function usePages(workspaceId?: string) {
     const storedTrash = loadTrash();
     const storedSelectedId = loadSelectedPageId();
     
-    // Filter pages by workspace if workspaceId is provided
+    // Strictly filter by workspace — no fallback to orphaned pages
     const workspacePages = workspaceId 
-      ? storedPages.filter(p => p.workspaceId === workspaceId || !p.workspaceId)
+      ? storedPages.filter(p => p.workspaceId === workspaceId)
       : storedPages;
     
     const workspaceTrash = workspaceId
-      ? storedTrash.filter(p => p.workspaceId === workspaceId || !p.workspaceId)
+      ? storedTrash.filter(p => p.workspaceId === workspaceId)
       : storedTrash;
     
-    if (workspacePages.length === 0) {
-      // Create a welcome page if no pages exist
+    // Only create a welcome page if this workspace has NEVER had pages created
+    const welcomeKey = `notion-lite-welcome-${workspaceId || 'default'}`;
+    if (workspacePages.length === 0 && !localStorage.getItem(welcomeKey)) {
+      localStorage.setItem(welcomeKey, 'true');
       const welcomePage = createNewPage();
       welcomePage.title = 'Welcome to Notes';
       welcomePage.icon = '👋';
       welcomePage.workspaceId = workspaceId;
       welcomePage.blocks = [
-        { id: 'welcome-1', type: 'text', content: 'This is your personal workspace. Start typing here...' }
+        { id: 'welcome-1', type: 'text', content: 'This is your workspace. Start typing here...' }
       ];
       setPages([welcomePage]);
       setSelectedPageId(welcomePage.id);
