@@ -78,6 +78,7 @@ const Index = () => {
 
   const handleSelectPage = (id: string) => {
     selectPage(id);
+    setActiveSection('notes');
     setNotesSubSection('notes');
     setMainView('content');
   };
