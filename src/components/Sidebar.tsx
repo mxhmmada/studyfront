@@ -1,4 +1,4 @@
-import { Search, Settings, Trash2, Plus, PanelLeft, Sparkles, FileText, BookOpen } from 'lucide-react';
+import { Search, Settings, Trash2, Plus, PanelLeft, PanelLeftClose, Sparkles, FileText, BookOpen } from 'lucide-react';
 import { Page } from '@/types/models';
 import { DbWorkspace } from '@/hooks/useWorkspaces';
 import { Profile } from '@/hooks/useAuth';
@@ -56,7 +56,7 @@ export function Sidebar({
   if (isCollapsed) {
     return (
       <div className={cn(
-        "w-12 h-full bg-sidebar border-r border-sidebar-border flex flex-col items-center py-3 gap-2",
+        "w-12 h-full bg-sidebar border-r border-sidebar-border flex flex-col items-center py-3 gap-2 shrink-0",
         "transition-all duration-200 ease-in-out"
       )}>
         <button onClick={onToggleCollapsed} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-[hsl(var(--notion-hover))] transition-colors" title="Expand sidebar">
@@ -68,18 +68,18 @@ export function Sidebar({
 
   return (
     <div className={cn(
-      "w-60 h-full bg-sidebar border-r border-sidebar-border flex flex-col custom-scrollbar overflow-hidden",
+      "w-60 h-full bg-sidebar border-r border-sidebar-border flex flex-col custom-scrollbar overflow-hidden shrink-0",
       "transition-all duration-200 ease-in-out"
     )}>
-      {/* Header */}
-      <div className="flex items-center gap-2 px-3 py-3 border-b border-sidebar-border">
-        <button onClick={onToggleCollapsed} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[hsl(var(--notion-hover))] transition-colors flex-shrink-0" title="Collapse sidebar">
-          <PanelLeft className="w-4 h-4 text-[hsl(var(--notion-icon))]" />
-        </button>
-        <div className="flex items-center gap-2 flex-1 min-w-0">
+      {/* Header: Logo + Text left, Collapse button right */}
+      <div className="flex items-center justify-between px-3 py-3 border-b border-sidebar-border">
+        <div className="flex items-center gap-2 min-w-0">
           <BookOpen className="w-5 h-5 text-primary flex-shrink-0" />
-          <span className="font-semibold text-foreground truncate font-serif">Study Front</span>
+          <span className="font-semibold text-foreground truncate font-serif">StudyFront</span>
         </div>
+        <button onClick={onToggleCollapsed} className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-[hsl(var(--notion-hover))] transition-colors flex-shrink-0" title="Collapse sidebar">
+          <PanelLeftClose className="w-4 h-4 text-[hsl(var(--notion-icon))]" />
+        </button>
       </div>
 
       {/* Workspace Selector */}
@@ -134,7 +134,7 @@ export function Sidebar({
 
       <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
 
-      {/* Pages Section - Always visible */}
+      {/* Pages Section */}
       <div className="flex items-center justify-between px-3 py-1.5">
         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Pages</span>
       </div>
@@ -173,7 +173,7 @@ export function Sidebar({
 
       <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
 
-      {/* Account Section - ProfilePopover */}
+      {/* Account Section - ProfilePopover (no standalone sign-out) */}
       <div className="px-2 pb-2">
         <ProfilePopover profile={profile} onSignOut={onSignOut} />
       </div>

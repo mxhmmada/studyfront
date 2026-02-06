@@ -19,7 +19,7 @@ import { Page } from '@/types/models';
 import { v4 as uuidv4 } from 'uuid';
 
 const Index = () => {
-  const { user, profile, loading: authLoading, signIn, signUp, signOut, isAuthenticated } = useAuth();
+  const { user, profile, loading: authLoading, signIn, signUp, signOut, adminSignIn, isAuthenticated } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
 
   const {
@@ -38,7 +38,7 @@ const Index = () => {
     addTab,
     closeTab,
     switchTab,
-    openPageTab,
+    loadPageInActiveTab,
     openAITab,
     setSection,
     setSubSection,
@@ -92,17 +92,23 @@ const Index = () => {
     }
   }, [activeTab.selectedPageId]);
 
-  // Global keyboard shortcut for search
+  // Global keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl/Cmd + K → Search
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setSearchOpen(true);
       }
+      // Ctrl/Cmd + T → New tab
+      if ((e.metaKey || e.ctrlKey) && e.key === 't') {
+        e.preventDefault();
+        handleAddTab();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [effectiveWorkspaceId, currentWorkspace]);
 
   // Auth loading
   if (authLoading) {
@@ -115,7 +121,7 @@ const Index = () => {
 
   // Not authenticated
   if (!isAuthenticated) {
-    return <Auth onSignIn={signIn} onSignUp={signUp} />;
+    return <Auth onSignIn={signIn} onSignUp={signUp} onAdminSignIn={adminSignIn} />;
   }
 
   // Data loading
@@ -127,11 +133,18 @@ const Index = () => {
     );
   }
 
-  // When a page is selected from sidebar → open as a tab
+  // When a page is selected from sidebar → load in active tab (NOT a new tab)
   const handleSelectPage = (id: string) => {
     const page = pages.find(p => p.id === id);
     if (page) {
-      openPageTab(effectiveWorkspaceId, id, page.title || 'Untitled', page.icon || '📄');
+      // Check if this page is already open in any tab → focus that tab
+      const existingTab = tabs.find(t => t.type === 'page' && t.selectedPageId === id);
+      if (existingTab) {
+        switchTab(existingTab.id);
+      } else {
+        // Load page in current active tab
+        loadPageInActiveTab(effectiveWorkspaceId, id, page.title || 'Untitled', page.icon || '📄');
+      }
     }
     selectPage(id);
   };
@@ -173,12 +186,11 @@ const Index = () => {
       });
     }
 
-    // Open the new page as a tab
-    openPageTab(effectiveWorkspaceId, childId, newPage.title || 'Untitled', newPage.icon || '📄');
+    // Load the new page in the active tab
+    loadPageInActiveTab(effectiveWorkspaceId, childId, newPage.title || 'Untitled', newPage.icon || '📄');
   };
 
   const handleAddTab = () => {
-    // Default: open a new Notes overview tab
     addTab(effectiveWorkspaceId, currentWorkspace?.name || 'New Tab', {
       type: 'section',
       icon: '📝',
@@ -236,7 +248,7 @@ const Index = () => {
             onAddPage={(parentId) => {
               if (parentId) {
                 handleAddSubpage(parentId);
-                return pages[pages.length - 1]; // Return last added page
+                return pages[pages.length - 1];
               }
               return addPage();
             }}
@@ -274,48 +286,51 @@ const Index = () => {
   };
 
   return (
-    <div className="flex flex-col h-screen w-full bg-background">
-      {/* Global Top Bar — ALWAYS visible */}
-      <TabBar
-        tabs={tabs}
-        activeTabId={activeTabId}
-        onSwitchTab={switchTab}
-        onCloseTab={closeTab}
-        onAddTab={handleAddTab}
+    <div className="flex h-screen w-full bg-background">
+      {/* Sidebar — full height, left column */}
+      <Sidebar
+        pages={pages}
+        trashedPages={trashedPages}
+        selectedPageId={activeTab.selectedPageId || selectedPageId}
+        onSelectPage={handleSelectPage}
+        onAddPage={(parentId) => {
+          if (parentId) {
+            handleAddSubpage(parentId);
+          } else {
+            const newPage = addPage();
+            loadPageInActiveTab(effectiveWorkspaceId, newPage.id, newPage.title || 'Untitled', newPage.icon || '📄');
+          }
+        }}
+        onDeletePage={deletePage}
+        onMovePage={movePage}
+        isCollapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenTrash={() => setMainView('trash')}
+        activeSection={activeTab.section}
+        onChangeSection={handleSidebarSectionChange}
+        workspaces={workspaces}
+        currentWorkspace={currentWorkspace}
+        onSelectWorkspace={handleWorkspaceChange}
+        onAddWorkspace={handleAddWorkspace}
+        profile={profile}
+        onSignOut={signOut}
       />
 
-      <div className="flex flex-1 min-h-0">
-        <Sidebar
-          pages={pages}
-          trashedPages={trashedPages}
-          selectedPageId={activeTab.selectedPageId || selectedPageId}
-          onSelectPage={handleSelectPage}
-          onAddPage={(parentId) => {
-            if (parentId) {
-              handleAddSubpage(parentId);
-            } else {
-              const newPage = addPage();
-              openPageTab(effectiveWorkspaceId, newPage.id, newPage.title || 'Untitled', newPage.icon || '📄');
-            }
-          }}
-          onDeletePage={deletePage}
-          onMovePage={movePage}
-          isCollapsed={sidebarCollapsed}
-          onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
-          onOpenSearch={() => setSearchOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onOpenTrash={() => setMainView('trash')}
-          activeSection={activeTab.section}
-          onChangeSection={handleSidebarSectionChange}
-          workspaces={workspaces}
-          currentWorkspace={currentWorkspace}
-          onSelectWorkspace={handleWorkspaceChange}
-          onAddWorkspace={handleAddWorkspace}
-          profile={profile}
-          onSignOut={signOut}
+      {/* Content area — tab bar on top, content below */}
+      <div className="flex flex-col flex-1 min-h-0 min-w-0">
+        <TabBar
+          tabs={tabs}
+          activeTabId={activeTabId}
+          onSwitchTab={switchTab}
+          onCloseTab={closeTab}
+          onAddTab={handleAddTab}
         />
 
-        {renderMainContent()}
+        <div className="flex-1 min-h-0 overflow-hidden">
+          {renderMainContent()}
+        </div>
       </div>
 
       <SearchModal
