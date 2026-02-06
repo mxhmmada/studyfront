@@ -14,23 +14,28 @@ export function usePages(workspaceId?: string) {
   const [selectedPageId, setSelectedPageId] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  // Track whether we've initialized for this workspace to prevent duplicate welcome pages
+  const [initializedWorkspaces, setInitializedWorkspaces] = useState<Set<string>>(new Set());
+
   // Load from localStorage on mount or workspace change
   useEffect(() => {
+    const effectiveWsId = workspaceId || '__default__';
     const storedPages = loadPages();
     const storedTrash = loadTrash();
     const storedSelectedId = loadSelectedPageId();
     
-    // Filter pages by workspace if workspaceId is provided
+    // Strict workspace filtering — only pages explicitly assigned to this workspace
     const workspacePages = workspaceId 
-      ? storedPages.filter(p => p.workspaceId === workspaceId || !p.workspaceId)
-      : storedPages;
+      ? storedPages.filter(p => p.workspaceId === workspaceId)
+      : storedPages.filter(p => !p.workspaceId);
     
     const workspaceTrash = workspaceId
-      ? storedTrash.filter(p => p.workspaceId === workspaceId || !p.workspaceId)
-      : storedTrash;
+      ? storedTrash.filter(p => p.workspaceId === workspaceId)
+      : storedTrash.filter(p => !p.workspaceId);
     
-    if (workspacePages.length === 0) {
-      // Create a welcome page if no pages exist
+    // Only create welcome page if this workspace has NEVER had pages
+    // and we haven't already initialized it in this session
+    if (workspacePages.length === 0 && !initializedWorkspaces.has(effectiveWsId)) {
       const welcomePage = createNewPage();
       welcomePage.title = 'Welcome to Notes';
       welcomePage.icon = '👋';
@@ -38,11 +43,15 @@ export function usePages(workspaceId?: string) {
       welcomePage.blocks = [
         { id: 'welcome-1', type: 'text', content: 'This is your personal workspace. Start typing here...' }
       ];
+      // Save immediately so it persists and won't be re-created
+      const allPages = [...storedPages, welcomePage];
+      savePages(allPages);
+      
       setPages([welcomePage]);
       setSelectedPageId(welcomePage.id);
+      setInitializedWorkspaces(prev => new Set([...prev, effectiveWsId]));
     } else {
       setPages(workspacePages);
-      // Only select stored page if it belongs to this workspace
       const validSelectedId = workspacePages.find(p => p.id === storedSelectedId)?.id;
       setSelectedPageId(validSelectedId || workspacePages[0]?.id || null);
     }
@@ -54,11 +63,10 @@ export function usePages(workspaceId?: string) {
   // Save all pages to localStorage when pages change
   useEffect(() => {
     if (isLoaded) {
-      // Merge with pages from other workspaces
       const allStoredPages = loadPages();
       const otherWorkspacePages = workspaceId 
-        ? allStoredPages.filter(p => p.workspaceId && p.workspaceId !== workspaceId)
-        : [];
+        ? allStoredPages.filter(p => p.workspaceId !== workspaceId)
+        : allStoredPages.filter(p => !!p.workspaceId);
       savePages([...otherWorkspacePages, ...pages]);
     }
   }, [pages, isLoaded, workspaceId]);
@@ -68,8 +76,8 @@ export function usePages(workspaceId?: string) {
     if (isLoaded) {
       const allStoredTrash = loadTrash();
       const otherWorkspaceTrash = workspaceId
-        ? allStoredTrash.filter(p => p.workspaceId && p.workspaceId !== workspaceId)
-        : [];
+        ? allStoredTrash.filter(p => p.workspaceId !== workspaceId)
+        : allStoredTrash.filter(p => !!p.workspaceId);
       saveTrash([...otherWorkspaceTrash, ...trashedPages]);
     }
   }, [trashedPages, isLoaded, workspaceId]);
