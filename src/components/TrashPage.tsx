@@ -2,13 +2,13 @@ import { Trash2, RotateCcw, XCircle } from 'lucide-react';
 import { Page } from '@/types/models';
 import { cn } from '@/lib/utils';
 
-interface TrashedPage extends Page {
-  deletedAt: number;
+interface TrashedPageItem extends Page {
+  deletedAt?: number;
   originalParentId?: string | null;
 }
 
 interface TrashPageProps {
-  trashedPages: TrashedPage[];
+  trashedPages: TrashedPageItem[];
   onRestore: (pageId: string) => void;
   onPermanentDelete: (pageId: string) => void;
 }
@@ -84,4 +84,4 @@ export function TrashPage({ trashedPages, onRestore, onPermanentDelete }: TrashP
   );
 }
 
-export type { TrashedPage };
+export type { TrashedPageItem as TrashedPage };

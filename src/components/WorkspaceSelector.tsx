@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, Building2, GraduationCap, Home, Check, Plus } from 'lucide-react';
-import { Workspace, WorkspaceType, createWorkspace } from '@/types/workspace';
+import { DbWorkspace } from '@/hooks/useWorkspaces';
 import {
   Popover,
   PopoverContent,
@@ -17,21 +17,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
+type WorkspaceType = 'personal' | 'school' | 'office';
+
 interface WorkspaceSelectorProps {
-  workspaces: Workspace[];
-  currentWorkspace: Workspace;
-  onSelectWorkspace: (workspace: Workspace) => void;
-  onAddWorkspace: (workspace: Workspace) => void;
+  workspaces: DbWorkspace[];
+  currentWorkspace: DbWorkspace | null;
+  onSelectWorkspace: (workspaceId: string) => void;
+  onAddWorkspace: (name: string, type: string, icon?: string, institutionIcon?: string) => void;
 }
 
-const getWorkspaceIcon = (workspace: Workspace) => {
+const getWorkspaceIcon = (workspace: DbWorkspace) => {
   if (workspace.type === 'personal' && workspace.icon) {
     return <span className="text-lg">{workspace.icon}</span>;
   }
-  if (workspace.institutionIcon) {
-    return <span className="text-lg">{workspace.institutionIcon}</span>;
+  if (workspace.institution_icon) {
+    return <span className="text-lg">{workspace.institution_icon}</span>;
   }
-  
   switch (workspace.type) {
     case 'school':
       return <GraduationCap className="w-5 h-5 text-primary" />;
@@ -42,11 +43,12 @@ const getWorkspaceIcon = (workspace: Workspace) => {
   }
 };
 
-const getTypeLabel = (type: WorkspaceType) => {
+const getTypeLabel = (type: string) => {
   switch (type) {
     case 'personal': return 'Personal';
     case 'school': return 'School';
     case 'office': return 'Office';
+    default: return type;
   }
 };
 
@@ -63,12 +65,15 @@ export function WorkspaceSelector({
 
   const handleAddWorkspace = () => {
     if (!newWorkspaceName.trim()) return;
-    const newWorkspace = createWorkspace(newWorkspaceName.trim(), newWorkspaceType);
-    onAddWorkspace(newWorkspace);
+    const icon = newWorkspaceType === 'personal' ? '🏠' : undefined;
+    const instIcon = newWorkspaceType === 'school' ? '🎓' : newWorkspaceType === 'office' ? '🏢' : undefined;
+    onAddWorkspace(newWorkspaceName.trim(), newWorkspaceType, icon, instIcon);
     setNewWorkspaceName('');
     setNewWorkspaceType('personal');
     setShowAddDialog(false);
   };
+
+  if (!currentWorkspace) return null;
 
   const otherWorkspaces = workspaces.filter(w => w.id !== currentWorkspace.id);
 
@@ -76,7 +81,7 @@ export function WorkspaceSelector({
     <>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
-          <button className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-notion-hover rounded-md transition-colors">
+          <button className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-[hsl(var(--notion-hover))] rounded-md transition-colors">
             <div className="w-8 h-8 rounded-md bg-primary/10 flex items-center justify-center flex-shrink-0">
               {getWorkspaceIcon(currentWorkspace)}
             </div>
@@ -88,72 +93,44 @@ export function WorkspaceSelector({
             <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
           </button>
         </PopoverTrigger>
-        <PopoverContent 
-          className="w-72 p-2 bg-popover border border-border shadow-lg" 
-          align="start"
-          sideOffset={4}
-        >
-          {/* Current Workspace - Larger Display */}
+        <PopoverContent className="w-72 p-2 bg-popover border border-border shadow-lg" align="start" sideOffset={4}>
+          {/* Current workspace */}
           <div className="p-3 mb-2 rounded-lg bg-accent/50">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
                 {getWorkspaceIcon(currentWorkspace)}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-foreground truncate">
-                  {currentWorkspace.name}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {getTypeLabel(currentWorkspace.type)} workspace
-                </p>
-                {currentWorkspace.description && (
-                  <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                    {currentWorkspace.description}
-                  </p>
-                )}
+                <p className="font-medium text-foreground truncate">{currentWorkspace.name}</p>
+                <p className="text-xs text-muted-foreground">{getTypeLabel(currentWorkspace.type)} workspace</p>
               </div>
               <Check className="w-4 h-4 text-primary flex-shrink-0" />
             </div>
           </div>
 
-          {/* Divider */}
-          {otherWorkspaces.length > 0 && (
-            <div className="border-t border-border my-2" />
-          )}
+          {otherWorkspaces.length > 0 && <div className="border-t border-border my-2" />}
 
-          {/* Other Workspaces */}
           {otherWorkspaces.length > 0 && (
             <div className="space-y-0.5">
-              <div className="text-xs font-medium text-muted-foreground px-2 py-1">
-                Switch workspace
-              </div>
-              {otherWorkspaces.map((workspace) => (
+              <div className="text-xs font-medium text-muted-foreground px-2 py-1">Switch workspace</div>
+              {otherWorkspaces.map(ws => (
                 <button
-                  key={workspace.id}
-                  onClick={() => {
-                    onSelectWorkspace(workspace);
-                    setIsOpen(false);
-                  }}
+                  key={ws.id}
+                  onClick={() => { onSelectWorkspace(ws.id); setIsOpen(false); }}
                   className="w-full flex items-center gap-2 px-2 py-2 rounded-md hover:bg-accent transition-colors"
                 >
                   <div className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0">
-                    {getWorkspaceIcon(workspace)}
+                    {getWorkspaceIcon(ws)}
                   </div>
-                  <span className="flex-1 text-sm text-left truncate">
-                    {workspace.name}
-                  </span>
+                  <span className="flex-1 text-sm text-left truncate">{ws.name}</span>
                 </button>
               ))}
             </div>
           )}
 
-          {/* Add Workspace */}
           <div className="border-t border-border mt-2 pt-2">
             <button
-              onClick={() => {
-                setShowAddDialog(true);
-                setIsOpen(false);
-              }}
+              onClick={() => { setShowAddDialog(true); setIsOpen(false); }}
               className="w-full flex items-center gap-2 px-2 py-2 rounded-md hover:bg-accent transition-colors text-muted-foreground"
             >
               <Plus className="w-4 h-4" />
@@ -163,7 +140,6 @@ export function WorkspaceSelector({
         </PopoverContent>
       </Popover>
 
-      {/* Add Workspace Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContent>
           <DialogHeader>
@@ -199,12 +175,8 @@ export function WorkspaceSelector({
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleAddWorkspace} disabled={!newWorkspaceName.trim()}>
-              Create
-            </Button>
+            <Button variant="outline" onClick={() => setShowAddDialog(false)}>Cancel</Button>
+            <Button onClick={handleAddWorkspace} disabled={!newWorkspaceName.trim()}>Create</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

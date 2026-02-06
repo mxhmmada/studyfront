@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { PageEditor } from '@/components/PageEditor';
 import { EmptyState } from '@/components/EmptyState';
@@ -7,27 +7,61 @@ import { SettingsModal } from '@/components/SettingsModal';
 import { NotesPage } from '@/components/NotesPage';
 import { StudyfrontAI } from '@/components/StudyfrontAI';
 import { TrashPage } from '@/components/TrashPage';
-import { usePages } from '@/hooks/usePages';
+import { TabBar } from '@/components/TabBar';
+import { Auth } from '@/components/Auth';
+import { useAuth } from '@/hooks/useAuth';
+import { useWorkspaces } from '@/hooks/useWorkspaces';
+import { useDatabasePages } from '@/hooks/useDatabasePages';
+import { useTabs } from '@/hooks/useTabs';
 import { useTheme } from '@/hooks/useTheme';
-import { loadCurrentWorkspaceId } from '@/utils/storage';
-
-type SidebarSection = 'notes' | 'ai';
-type NotesSubSection = 'overview' | 'notes' | 'practice' | 'exams' | 'coming-soon';
-type MainView = 'content' | 'trash';
+import { useState } from 'react';
+import { NotesSubSection } from '@/types/tabs';
 
 const Index = () => {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<SidebarSection>('notes');
-  const [notesSubSection, setNotesSubSection] = useState<NotesSubSection>('overview');
-  const [mainView, setMainView] = useState<MainView>('content');
-  const [currentWorkspaceId, setCurrentWorkspaceId] = useState<string>(() => {
-    return loadCurrentWorkspaceId() || 'personal-1';
-  });
-  
+  const { user, profile, loading: authLoading, signIn, signUp, signOut, isAuthenticated } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
-  
+
+  const {
+    workspaces,
+    currentWorkspace,
+    currentWorkspaceId,
+    loading: workspacesLoading,
+    addWorkspace,
+    selectWorkspace,
+  } = useWorkspaces(user?.id);
+
+  const {
+    tabs,
+    activeTab,
+    activeTabId,
+    addTab,
+    closeTab,
+    switchTab,
+    setSection,
+    setSubSection,
+    setMainView,
+    setSelectedPageId,
+    setWorkspaceId,
+    updateTabLabel,
+  } = useTabs(currentWorkspaceId, currentWorkspace?.name || 'Notes');
+
+  // Sync tab workspace when workspace changes externally
+  useEffect(() => {
+    if (currentWorkspaceId && activeTab.workspaceId !== currentWorkspaceId) {
+      setWorkspaceId(currentWorkspaceId);
+    }
+  }, [currentWorkspaceId]);
+
+  // Update tab label when workspace name loads
+  useEffect(() => {
+    if (currentWorkspace) {
+      updateTabLabel(activeTabId, currentWorkspace.name);
+    }
+  }, [currentWorkspace?.name, activeTabId]);
+
+  // Use the active tab's workspace for pages
+  const effectiveWorkspaceId = activeTab.workspaceId || currentWorkspaceId;
+
   const {
     pages,
     trashedPages,
@@ -41,9 +75,20 @@ const Index = () => {
     permanentlyDeletePage,
     movePage,
     selectPage,
-  } = usePages(currentWorkspaceId);
+  } = useDatabasePages(user?.id, effectiveWorkspaceId);
 
-  // Global keyboard shortcut for search (Cmd/Ctrl + K)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // Sync selected page from tab to pages hook
+  useEffect(() => {
+    if (activeTab.selectedPageId !== selectedPageId) {
+      selectPage(activeTab.selectedPageId);
+    }
+  }, [activeTab.selectedPageId]);
+
+  // Global keyboard shortcut for search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -51,19 +96,12 @@ const Index = () => {
         setSearchOpen(true);
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleWorkspaceChange = useCallback((workspaceId: string) => {
-    setCurrentWorkspaceId(workspaceId);
-    setMainView('content');
-    setNotesSubSection('overview');
-  }, []);
-
-  // Don't render until data is loaded from localStorage
-  if (!isLoaded) {
+  // Auth loading
+  if (authLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="animate-pulse text-muted-foreground">Loading...</div>
@@ -71,33 +109,58 @@ const Index = () => {
     );
   }
 
-  const handleSelectSection = (section: NotesSubSection) => {
-    setNotesSubSection(section);
-    setMainView('content');
-  };
+  // Not authenticated
+  if (!isAuthenticated) {
+    return <Auth onSignIn={signIn} onSignUp={signUp} />;
+  }
+
+  // Data loading
+  if (workspacesLoading || !isLoaded) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="animate-pulse text-muted-foreground">Loading workspace...</div>
+      </div>
+    );
+  }
 
   const handleSelectPage = (id: string) => {
     selectPage(id);
-    setActiveSection('notes'); // Always switch back to notes when selecting a page
-    setNotesSubSection('notes');
+    setSelectedPageId(id);
+    setSection('notes');
+    setSubSection('notes');
     setMainView('content');
   };
 
-  const handleOpenTrash = () => {
-    setMainView('trash');
+  const handleSelectSection = (section: NotesSubSection) => {
+    setSubSection(section);
+    setMainView('content');
+  };
+
+  const handleWorkspaceChange = (workspaceId: string) => {
+    selectWorkspace(workspaceId);
+    setWorkspaceId(workspaceId);
+  };
+
+  const handleAddWorkspace = async (name: string, type: string, icon?: string, institutionIcon?: string) => {
+    const ws = await addWorkspace(name, type, icon, institutionIcon);
+    if (ws) {
+      setWorkspaceId(ws.id);
+    }
   };
 
   const handleRestorePage = (pageId: string) => {
     restorePage(pageId);
-    if (trashedPages.length === 1) {
-      setMainView('content');
-    }
+    if (trashedPages.length === 1) setMainView('content');
   };
 
-  // Render main content based on active section and view
+  const handleAddTab = () => {
+    const ws = currentWorkspace;
+    addTab(currentWorkspaceId, ws?.name || 'New Tab');
+  };
+
+  // Render main content
   const renderMainContent = () => {
-    // Trash view
-    if (mainView === 'trash') {
+    if (activeTab.mainView === 'trash') {
       return (
         <TrashPage
           trashedPages={trashedPages}
@@ -107,17 +170,14 @@ const Index = () => {
       );
     }
 
-    // AI section
-    if (activeSection === 'ai') {
+    if (activeTab.section === 'ai') {
       return <StudyfrontAI />;
     }
 
-    // Notes section
-    if (notesSubSection === 'overview') {
+    if (activeTab.subSection === 'overview') {
       return <NotesPage onSelectSection={handleSelectSection} />;
     }
 
-    // Notes sub-section with page editor
     if (selectedPage) {
       return (
         <PageEditor
@@ -134,42 +194,54 @@ const Index = () => {
   };
 
   return (
-    <div className="flex h-screen w-full bg-background">
-      <Sidebar
-        pages={pages}
-        trashedPages={trashedPages}
-        selectedPageId={selectedPageId}
-        onSelectPage={handleSelectPage}
-        onAddPage={addPage}
-        onDeletePage={deletePage}
-        onMovePage={movePage}
-        isCollapsed={sidebarCollapsed}
-        onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
-        onOpenSearch={() => setSearchOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenTrash={handleOpenTrash}
-        activeSection={activeSection}
-        onChangeSection={(section) => {
-          setActiveSection(section);
-          setMainView('content');
-          if (section === 'notes') {
-            setNotesSubSection('overview');
-          }
-        }}
-        currentWorkspaceId={currentWorkspaceId}
-        onWorkspaceChange={handleWorkspaceChange}
+    <div className="flex flex-col h-screen w-full bg-background">
+      {/* Tab Bar */}
+      <TabBar
+        tabs={tabs}
+        activeTabId={activeTabId}
+        workspaces={workspaces}
+        onSwitchTab={switchTab}
+        onCloseTab={closeTab}
+        onAddTab={handleAddTab}
       />
-      
-      {renderMainContent()}
 
-      {/* Modals */}
+      <div className="flex flex-1 min-h-0">
+        <Sidebar
+          pages={pages}
+          trashedPages={trashedPages}
+          selectedPageId={selectedPageId}
+          onSelectPage={handleSelectPage}
+          onAddPage={addPage}
+          onDeletePage={deletePage}
+          onMovePage={movePage}
+          isCollapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed(!sidebarCollapsed)}
+          onOpenSearch={() => setSearchOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenTrash={() => setMainView('trash')}
+          activeSection={activeTab.section}
+          onChangeSection={(section) => {
+            setSection(section);
+            if (section === 'notes') setSubSection('overview');
+          }}
+          workspaces={workspaces}
+          currentWorkspace={currentWorkspace}
+          onSelectWorkspace={handleWorkspaceChange}
+          onAddWorkspace={handleAddWorkspace}
+          profile={profile}
+          onSignOut={signOut}
+        />
+
+        {renderMainContent()}
+      </div>
+
       <SearchModal
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
         pages={pages}
         onSelectPage={handleSelectPage}
       />
-      
+
       <SettingsModal
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
