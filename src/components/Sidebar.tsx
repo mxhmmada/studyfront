@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Search, Settings, Trash2, Plus, PanelLeft, Sparkles, FileText, BookOpen } from 'lucide-react';
 import { Page } from '@/types/models';
 import { DbWorkspace } from '@/hooks/useWorkspaces';
@@ -6,6 +5,7 @@ import { Profile } from '@/hooks/useAuth';
 import { SidebarSection } from '@/types/tabs';
 import { PageTree } from './PageTree';
 import { WorkspaceSelector } from './WorkspaceSelector';
+import { ProfilePopover } from './ProfilePopover';
 import { cn } from '@/lib/utils';
 
 interface SidebarProps {
@@ -173,25 +173,9 @@ export function Sidebar({
 
       <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
 
-      {/* Profile / Sign Out */}
+      {/* Account Section - ProfilePopover */}
       <div className="px-2 pb-2">
-        <div className="flex items-center gap-2 px-3 py-2.5">
-          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-            <span className="text-sm font-medium text-primary">
-              {(profile?.name || 'U').slice(0, 2).toUpperCase()}
-            </span>
-          </div>
-          <div className="flex-1 min-w-0 text-left">
-            <p className="text-sm font-medium text-foreground truncate">{profile?.name || 'User'}</p>
-            <p className="text-xs text-muted-foreground truncate">{profile?.email || ''}</p>
-          </div>
-        </div>
-        <button
-          onClick={onSignOut}
-          className="sidebar-item w-full text-muted-foreground hover:text-destructive"
-        >
-          <span className="text-sm">Sign out</span>
-        </button>
+        <ProfilePopover profile={profile} onSignOut={onSignOut} />
       </div>
     </div>
   );

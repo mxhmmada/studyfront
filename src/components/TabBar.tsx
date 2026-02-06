@@ -1,42 +1,42 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, X, Sparkles, FileText } from 'lucide-react';
 import { Tab } from '@/types/tabs';
 import { cn } from '@/lib/utils';
-import { DbWorkspace } from '@/hooks/useWorkspaces';
 
 interface TabBarProps {
   tabs: Tab[];
   activeTabId: string;
-  workspaces: DbWorkspace[];
   onSwitchTab: (tabId: string) => void;
   onCloseTab: (tabId: string) => void;
   onAddTab: () => void;
 }
 
-export function TabBar({ tabs, activeTabId, workspaces, onSwitchTab, onCloseTab, onAddTab }: TabBarProps) {
-  if (tabs.length <= 1) return null; // Hide tab bar when only 1 tab
+export function TabBar({ tabs, activeTabId, onSwitchTab, onCloseTab, onAddTab }: TabBarProps) {
+  const getTabIcon = (tab: Tab) => {
+    if (tab.type === 'ai') return <Sparkles className="w-3.5 h-3.5 text-primary flex-shrink-0" />;
+    if (tab.icon && tab.type === 'page') return <span className="text-sm flex-shrink-0">{tab.icon}</span>;
+    return <FileText className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />;
+  };
 
   const getTabLabel = (tab: Tab) => {
-    const ws = workspaces.find(w => w.id === tab.workspaceId);
-    const wsName = ws?.name || 'New Tab';
-    
-    if (tab.section === 'ai') return `${wsName} — AI`;
-    if (tab.subSection !== 'overview') return `${wsName} — Notes`;
-    return wsName;
+    if (tab.type === 'ai') return 'StudyFront AI';
+    if (tab.type === 'page') return tab.label || 'Untitled';
+    return tab.label || 'Notes';
   };
 
   return (
-    <div className="flex items-center h-9 bg-muted/50 border-b border-border px-1 gap-0.5 overflow-x-auto shrink-0">
+    <div className="flex items-center h-10 bg-muted/40 border-b border-border px-1 gap-0.5 overflow-x-auto shrink-0">
       {tabs.map(tab => (
         <button
           key={tab.id}
           onClick={() => onSwitchTab(tab.id)}
           className={cn(
-            "flex items-center gap-1.5 px-3 py-1 rounded-t-md text-xs transition-colors min-w-0 max-w-[180px] group",
+            "flex items-center gap-1.5 px-3 h-8 rounded-t-md text-xs transition-colors min-w-0 max-w-[200px] group relative",
             tab.id === activeTabId
-              ? "bg-background text-foreground border border-b-0 border-border"
+              ? "bg-background text-foreground border-x border-t border-border shadow-sm"
               : "text-muted-foreground hover:text-foreground hover:bg-background/50"
           )}
         >
+          {getTabIcon(tab)}
           <span className="truncate">{getTabLabel(tab)}</span>
           {tabs.length > 1 && (
             <button
@@ -44,7 +44,7 @@ export function TabBar({ tabs, activeTabId, workspaces, onSwitchTab, onCloseTab,
                 e.stopPropagation();
                 onCloseTab(tab.id);
               }}
-              className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-muted transition-opacity shrink-0"
+              className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-muted transition-opacity shrink-0 ml-1"
             >
               <X className="w-3 h-3" />
             </button>
@@ -53,7 +53,7 @@ export function TabBar({ tabs, activeTabId, workspaces, onSwitchTab, onCloseTab,
       ))}
       <button
         onClick={onAddTab}
-        className="p-1 rounded hover:bg-background/50 text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        className="p-1.5 rounded hover:bg-background/50 text-muted-foreground hover:text-foreground transition-colors shrink-0 ml-0.5"
         title="New tab"
       >
         <Plus className="w-3.5 h-3.5" />
