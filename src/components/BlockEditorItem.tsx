@@ -1,5 +1,5 @@
 import { useRef, useEffect, KeyboardEvent, forwardRef, useImperativeHandle, useState } from 'react';
-import { GripVertical, Trash2, Plus, Type, Heading1, Heading2, Heading3, Quote, Minus, Pencil, FileText, Image as ImageIcon } from 'lucide-react';
+import { GripVertical, Trash2, Plus, Type, Heading1, Heading2, Heading3, Quote, Minus, Pencil, FileText, Image as ImageIcon, List, ListOrdered, Code } from 'lucide-react';
 import { Block, Page } from '@/types/models';
 import { cn } from '@/lib/utils';
 import { BlockOptionsMenu } from './BlockOptionsMenu';
@@ -25,6 +25,15 @@ interface BlockEditorItemProps {
 export interface BlockEditorItemRef {
   focus: (atEnd?: boolean) => void;
 }
+
+// Markdown shortcut map: typed prefix → block type
+const MARKDOWN_SHORTCUTS: Record<string, Block['type']> = {
+  '# ': 'heading1',
+  '## ': 'heading2',
+  '### ': 'heading3',
+  '> ': 'quote',
+  '---': 'divider',
+};
 
 export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemProps>(({
   block,
@@ -83,6 +92,32 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
     }
   };
 
+  // Handle input changes with markdown shortcut detection
+  const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const newContent = e.target.value;
+
+    // Only check markdown shortcuts on text blocks at the start
+    if (block.type === 'text') {
+      for (const [prefix, targetType] of Object.entries(MARKDOWN_SHORTCUTS)) {
+        if (newContent === prefix || (prefix === '---' && newContent === '---')) {
+          // Transform the block type, clear the prefix
+          onChangeType(targetType);
+          if (targetType === 'divider') {
+            onUpdate({ ...block, content: '' });
+          } else {
+            onUpdate({ ...block, content: '' });
+          }
+          return;
+        }
+      }
+
+      // Check for list shortcuts: "- " or "* " → bulleted list, "1. " → numbered list
+      // (these aren't block types yet but we handle the markdown clearing)
+    }
+
+    onUpdate({ ...block, content: newContent });
+  };
+
   const getPlaceholder = () => {
     if (!showPlaceholder) return '';
     
@@ -91,7 +126,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
       case 'heading2': return 'Heading 2';
       case 'heading3': return 'Heading 3';
       case 'quote': return 'Quote';
-      default: return 'Start writing...';
+      default: return "Type '/' for commands, or start writing...";
     }
   };
 
@@ -118,7 +153,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
         <div className="block-handle">
           <button
             onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-            className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
+            className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -137,7 +172,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
             <GripVertical className="w-4 h-4" />
           </div>
         </div>
-        <div className="border-t border-notion-divider" />
+        <div className="border-t border-[hsl(var(--notion-divider))]" />
       </div>
     );
   }
@@ -156,7 +191,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
           <div className="relative">
             <button
               onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-              className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
+              className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -208,7 +243,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
           <div className="relative">
             <button
               onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-              className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
+              className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -236,7 +271,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
         
         <button
           onClick={() => linkedPage && onNavigateToPage?.(linkedPage.id)}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-md bg-muted/50 hover:bg-notion-hover border border-border transition-colors text-left group/page"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-md bg-muted/50 hover:bg-[hsl(var(--notion-hover))] border border-border transition-colors text-left group/page"
         >
           <span className="text-xl flex-shrink-0">{linkedPage?.icon || '📄'}</span>
           <span className="flex-1 text-sm font-medium truncate">
@@ -257,12 +292,12 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
         isSelected && "block-selected"
       )}
     >
-      {/* Drag handle and options button - absolutely positioned */}
+      {/* Drag handle and options button */}
       <div className="block-handle">
         <div className="relative">
           <button
             onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-            className="w-5 h-5 flex items-center justify-center rounded hover:bg-notion-hover transition-colors"
+            className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -291,7 +326,7 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
       <textarea
         ref={inputRef as any}
         value={block.content}
-        onChange={(e) => onUpdate({ ...block, content: e.target.value })}
+        onChange={handleContentChange}
         onKeyDown={handleKeyDown}
         placeholder={getPlaceholder()}
         className={cn(
@@ -332,9 +367,9 @@ export function BlockTypeMenu({ onSelect, onClose }: BlockTypeMenuProps) {
             onSelect(type);
             onClose();
           }}
-          className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-notion-hover transition-colors"
+          className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-[hsl(var(--notion-hover))] transition-colors"
         >
-          <Icon className="w-4 h-4 text-notion-icon" />
+          <Icon className="w-4 h-4 text-[hsl(var(--notion-icon))]" />
           <span>{label}</span>
         </button>
       ))}

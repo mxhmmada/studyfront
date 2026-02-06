@@ -18,7 +18,7 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
 
   const closeTab = useCallback((tabId: string) => {
     setTabs(prev => {
-      if (prev.length <= 1) return prev; // Keep at least one tab
+      if (prev.length <= 1) return prev;
       const next = prev.filter(t => t.id !== tabId);
       if (activeTabId === tabId) {
         setActiveTabId(next[next.length - 1].id);
@@ -35,24 +35,20 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
     setActiveTabId(tabId);
   }, []);
 
-  // Open a page as a tab (find existing or create new)
-  const openPageTab = useCallback((workspaceId: string | null, pageId: string, pageTitle: string, pageIcon: string) => {
-    // Check if a tab for this page already exists
-    const existing = tabs.find(t => t.type === 'page' && t.selectedPageId === pageId);
-    if (existing) {
-      setActiveTabId(existing.id);
-      return existing;
-    }
-    // Create new page tab
-    return addTab(workspaceId, pageTitle || 'Untitled', {
+  // Load a page into the currently active tab (replaces its content)
+  const loadPageInActiveTab = useCallback((workspaceId: string | null, pageId: string, pageTitle: string, pageIcon: string) => {
+    updateTab(activeTabId, {
       type: 'page',
-      icon: pageIcon || '📄',
+      workspaceId,
       selectedPageId: pageId,
+      label: pageTitle || 'Untitled',
+      icon: pageIcon || '📄',
       section: 'notes',
+      mainView: 'content',
     });
-  }, [tabs, addTab]);
+  }, [activeTabId, updateTab]);
 
-  // Open AI as a tab
+  // Open AI as a tab (reuses existing AI tab or creates new)
   const openAITab = useCallback((workspaceId: string | null) => {
     const existing = tabs.find(t => t.type === 'ai');
     if (existing) {
@@ -92,7 +88,6 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
     });
   }, [activeTabId, updateTab]);
 
-  // Sync workspace label in tabs when workspaces load
   const updateTabLabel = useCallback((tabId: string, label: string) => {
     updateTab(tabId, { label });
   }, [updateTab]);
@@ -105,7 +100,7 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
     closeTab,
     updateTab,
     switchTab,
-    openPageTab,
+    loadPageInActiveTab,
     openAITab,
     setSection,
     setSubSection,
