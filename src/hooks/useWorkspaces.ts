@@ -1,5 +1,20 @@
 import { useState, useCallback, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+
+// --- Input validation constants ---
+const MAX_WORKSPACE_NAME_LENGTH = 100;
+const MAX_DESCRIPTION_LENGTH = 500;
+const MAX_ICON_LENGTH = 50;
+const VALID_WORKSPACE_TYPES = ['personal', 'school', 'work', 'other'];
+
+function sanitizeWorkspaceName(name: string): string {
+  return name.trim().slice(0, MAX_WORKSPACE_NAME_LENGTH);
+}
+
+function validateWorkspaceType(type: string): string {
+  return VALID_WORKSPACE_TYPES.includes(type) ? type : 'personal';
+}
 
 export interface DbWorkspace {
   id: string;
@@ -32,7 +47,7 @@ export function useWorkspaces(userId: string | undefined) {
       .order('created_at', { ascending: true });
 
     if (error) {
-      console.error('Error fetching workspaces:', error);
+      toast.error('Unable to load workspaces. Please try again.');
       setLoading(false);
       return;
     }
@@ -64,7 +79,9 @@ export function useWorkspaces(userId: string | undefined) {
         setWorkspaces([created]);
         setCurrentWorkspaceId(created.id);
       }
-      if (createError) console.error('Error creating default workspace:', createError);
+      if (createError) {
+        toast.error('Unable to create workspace. Please try again.');
+      }
     }
 
     setLoading(false);
@@ -84,20 +101,26 @@ export function useWorkspaces(userId: string | undefined) {
   const addWorkspace = useCallback(async (name: string, type: string, icon?: string, institutionIcon?: string) => {
     if (!userId) return null;
 
+    const sanitizedName = sanitizeWorkspaceName(name);
+    if (!sanitizedName) {
+      toast.error('Workspace name cannot be empty.');
+      return null;
+    }
+
     const { data, error } = await supabase
       .from('workspaces')
       .insert({
         user_id: userId,
-        name,
-        type,
-        icon: icon || null,
-        institution_icon: institutionIcon || null,
+        name: sanitizedName,
+        type: validateWorkspaceType(type),
+        icon: icon ? icon.slice(0, MAX_ICON_LENGTH) : null,
+        institution_icon: institutionIcon ? institutionIcon.slice(0, MAX_ICON_LENGTH) : null,
       })
       .select()
       .single();
 
     if (error) {
-      console.error('Error creating workspace:', error);
+      toast.error('Unable to create workspace. Please try again.');
       return null;
     }
 

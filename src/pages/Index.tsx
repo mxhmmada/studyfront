@@ -19,7 +19,7 @@ import { Page } from '@/types/models';
 import { v4 as uuidv4 } from 'uuid';
 
 const Index = () => {
-  const { user, profile, loading: authLoading, signIn, signUp, signOut, adminSignIn, isAuthenticated } = useAuth();
+  const { user, profile, loading: authLoading, signIn, signUp, signOut, isAuthenticated } = useAuth();
   const { isDarkMode, toggleDarkMode } = useTheme();
 
   const {
@@ -121,7 +121,7 @@ const Index = () => {
 
   // Not authenticated
   if (!isAuthenticated) {
-    return <Auth onSignIn={signIn} onSignUp={signUp} onAdminSignIn={adminSignIn} />;
+    return <Auth onSignIn={signIn} onSignUp={signUp} />;
   }
 
   // Data loading
