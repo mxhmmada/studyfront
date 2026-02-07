@@ -3,6 +3,9 @@ export interface Block {
   type: 'text' | 'image' | 'heading1' | 'heading2' | 'heading3' | 'quote' | 'divider' | 'page';
   content: string;
   metadata?: string; // JSON string for type-specific data (e.g., image crop/resize)
+  color?: string; // text color
+  backgroundColor?: string; // background color
+  createdAt?: number;
   // For page blocks, content stores the linked page ID
 }
 
@@ -11,10 +14,11 @@ export interface Page {
   title: string;
   icon: string;
   banner?: string | null;
-  bannerOffsetY?: number; // Cover vertical offset for repositioning
+  bannerOffsetY?: number;
   parentId?: string | null;
-  workspaceId?: string; // Workspace this page belongs to
+  workspaceId?: string;
   blocks: Block[];
+  isFavorite?: boolean;
   createdAt: number;
   updatedAt: number;
 }

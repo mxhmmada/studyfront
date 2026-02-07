@@ -24,6 +24,7 @@ export type Database = {
           icon: string | null
           id: string
           is_deleted: boolean
+          is_favorite: boolean
           original_parent_id: string | null
           parent_id: string | null
           sort_order: number
@@ -41,6 +42,7 @@ export type Database = {
           icon?: string | null
           id?: string
           is_deleted?: boolean
+          is_favorite?: boolean
           original_parent_id?: string | null
           parent_id?: string | null
           sort_order?: number
@@ -58,6 +60,7 @@ export type Database = {
           icon?: string | null
           id?: string
           is_deleted?: boolean
+          is_favorite?: boolean
           original_parent_id?: string | null
           parent_id?: string | null
           sort_order?: number

@@ -15,6 +15,8 @@ interface BlockEditorItemProps {
   onChangeType: (type: Block['type']) => void;
   onNavigateToPage?: (pageId: string) => void;
   onSelect?: (blockId: string, addToSelection?: boolean) => void;
+  onDuplicate?: () => void;
+  onMoveTo?: (pageId: string) => void;
   isSelected?: boolean;
   pages?: Page[];
   dragHandleProps?: any;
@@ -26,7 +28,6 @@ export interface BlockEditorItemRef {
   focus: (atEnd?: boolean) => void;
 }
 
-// Markdown shortcut map: typed prefix → block type
 const MARKDOWN_SHORTCUTS: Record<string, Block['type']> = {
   '# ': 'heading1',
   '## ': 'heading2',
@@ -45,6 +46,8 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   onChangeType,
   onNavigateToPage,
   onSelect,
+  onDuplicate,
+  onMoveTo,
   isSelected = false,
   pages,
   dragHandleProps,
@@ -71,7 +74,6 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
     }
   }));
 
-  // Auto-resize textarea
   useEffect(() => {
     if (inputRef.current && block.type !== 'image' && block.type !== 'divider') {
       const el = inputRef.current as HTMLTextAreaElement;
@@ -92,35 +94,28 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
     }
   };
 
-  // Handle input changes with markdown shortcut detection
   const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newContent = e.target.value;
 
-    // Only check markdown shortcuts on text blocks at the start
     if (block.type === 'text') {
       for (const [prefix, targetType] of Object.entries(MARKDOWN_SHORTCUTS)) {
         if (newContent === prefix || (prefix === '---' && newContent === '---')) {
-          // Transform the block type, clear the prefix
           onChangeType(targetType);
-          if (targetType === 'divider') {
-            onUpdate({ ...block, content: '' });
-          } else {
-            onUpdate({ ...block, content: '' });
-          }
+          onUpdate({ ...block, content: '' });
           return;
         }
       }
-
-      // Check for list shortcuts: "- " or "* " → bulleted list, "1. " → numbered list
-      // (these aren't block types yet but we handle the markdown clearing)
     }
 
     onUpdate({ ...block, content: newContent });
   };
 
+  const handleColorChange = (color: string | undefined, bg: string | undefined) => {
+    onUpdate({ ...block, color, backgroundColor: bg });
+  };
+
   const getPlaceholder = () => {
     if (!showPlaceholder) return '';
-    
     switch (block.type) {
       case 'heading1': return 'Heading 1';
       case 'heading2': return 'Heading 2';
@@ -140,34 +135,38 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
     }
   };
 
+  const blockStyle: React.CSSProperties = {};
+  if (block.color) blockStyle.color = block.color;
+  if (block.backgroundColor) blockStyle.backgroundColor = block.backgroundColor;
+
+  const renderOptionsMenu = () => (
+    showOptionsMenu && (
+      <>
+        <div className="fixed inset-0 z-40" onClick={() => setShowOptionsMenu(false)} />
+        <BlockOptionsMenu
+          block={block}
+          onChangeType={onChangeType}
+          onDelete={onDelete}
+          onDuplicate={onDuplicate}
+          onMoveTo={onMoveTo}
+          onColorChange={handleColorChange}
+          onClose={() => setShowOptionsMenu(false)}
+          pages={pages}
+        />
+      </>
+    )
+  );
+
   if (block.type === 'divider') {
     return (
-      <div 
-        data-block-id={block.id}
-        className={cn(
-          "block-wrapper group",
-          isDragging && "opacity-50",
-          isSelected && "block-selected"
-        )}
-      >
+      <div data-block-id={block.id} className={cn("block-wrapper group", isDragging && "opacity-50", isSelected && "block-selected")}>
         <div className="block-handle">
-          <button
-            onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-            className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-          {showOptionsMenu && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowOptionsMenu(false)} />
-              <BlockOptionsMenu
-                block={block}
-                onChangeType={onChangeType}
-                onDelete={onDelete}
-                onClose={() => setShowOptionsMenu(false)}
-              />
-            </>
-          )}
+          <div className="relative">
+            <button onClick={() => setShowOptionsMenu(!showOptionsMenu)} className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors">
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            {renderOptionsMenu()}
+          </div>
           <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
             <GripVertical className="w-4 h-4" />
           </div>
@@ -179,104 +178,44 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
 
   if (block.type === 'image') {
     return (
-      <div 
-        data-block-id={block.id}
-        className={cn(
-          "block-wrapper group",
-          isDragging && "opacity-50",
-          isSelected && "block-selected"
-        )}
-      >
+      <div data-block-id={block.id} className={cn("block-wrapper group", isDragging && "opacity-50", isSelected && "block-selected")}>
         <div className="block-handle">
           <div className="relative">
-            <button
-              onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-              className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
-            >
+            <button onClick={() => setShowOptionsMenu(!showOptionsMenu)} className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors">
               <Pencil className="w-3.5 h-3.5" />
             </button>
-            
-            {showOptionsMenu && (
-              <>
-                <div 
-                  className="fixed inset-0 z-40" 
-                  onClick={() => setShowOptionsMenu(false)} 
-                />
-                <BlockOptionsMenu
-                  block={block}
-                  onChangeType={onChangeType}
-                  onDelete={onDelete}
-                  onClose={() => setShowOptionsMenu(false)}
-                />
-              </>
-            )}
+            {renderOptionsMenu()}
           </div>
-          
           <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
             <GripVertical className="w-4 h-4" />
           </div>
         </div>
-
-        <ImageBlockEditor
-          block={block}
-          onUpdate={onUpdate}
-          onDelete={onDelete}
-        />
+        <ImageBlockEditor block={block} onUpdate={onUpdate} onDelete={onDelete} />
       </div>
     );
   }
 
-  // Page block type
   if (block.type === 'page') {
     const linkedPage = pages?.find(p => p.id === block.content);
-    
     return (
-      <div 
-        data-block-id={block.id}
-        className={cn(
-          "block-wrapper group",
-          isDragging && "opacity-50",
-          isSelected && "block-selected"
-        )}
-      >
+      <div data-block-id={block.id} className={cn("block-wrapper group", isDragging && "opacity-50", isSelected && "block-selected")}>
         <div className="block-handle">
           <div className="relative">
-            <button
-              onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-              className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
-            >
+            <button onClick={() => setShowOptionsMenu(!showOptionsMenu)} className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors">
               <Pencil className="w-3.5 h-3.5" />
             </button>
-            
-            {showOptionsMenu && (
-              <>
-                <div 
-                  className="fixed inset-0 z-40" 
-                  onClick={() => setShowOptionsMenu(false)} 
-                />
-                <BlockOptionsMenu
-                  block={block}
-                  onChangeType={onChangeType}
-                  onDelete={onDelete}
-                  onClose={() => setShowOptionsMenu(false)}
-                />
-              </>
-            )}
+            {renderOptionsMenu()}
           </div>
-          
           <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
             <GripVertical className="w-4 h-4" />
           </div>
         </div>
-        
         <button
           onClick={() => linkedPage && onNavigateToPage?.(linkedPage.id)}
           className="w-full flex items-center gap-3 px-3 py-2 rounded-md bg-muted/50 hover:bg-[hsl(var(--notion-hover))] border border-border transition-colors text-left group/page"
         >
           <span className="text-xl flex-shrink-0">{linkedPage?.icon || '📄'}</span>
-          <span className="flex-1 text-sm font-medium truncate">
-            {linkedPage?.title || 'Untitled'}
-          </span>
+          <span className="flex-1 text-sm font-medium truncate">{linkedPage?.title || 'Untitled'}</span>
           <FileText className="w-4 h-4 text-muted-foreground opacity-0 group-hover/page:opacity-100 transition-opacity" />
         </button>
       </div>
@@ -284,55 +223,25 @@ export const BlockEditorItem = forwardRef<BlockEditorItemRef, BlockEditorItemPro
   }
 
   return (
-    <div 
-      data-block-id={block.id}
-      className={cn(
-        "block-wrapper group",
-        isDragging && "opacity-50",
-        isSelected && "block-selected"
-      )}
-    >
-      {/* Drag handle and options button */}
+    <div data-block-id={block.id} className={cn("block-wrapper group", isDragging && "opacity-50", isSelected && "block-selected")} style={blockStyle}>
       <div className="block-handle">
         <div className="relative">
-          <button
-            onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-            className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors"
-          >
+          <button onClick={() => setShowOptionsMenu(!showOptionsMenu)} className="w-5 h-5 flex items-center justify-center rounded hover:bg-[hsl(var(--notion-hover))] transition-colors">
             <Pencil className="w-3.5 h-3.5" />
           </button>
-          
-          {showOptionsMenu && (
-            <>
-              <div 
-                className="fixed inset-0 z-40" 
-                onClick={() => setShowOptionsMenu(false)} 
-              />
-              <BlockOptionsMenu
-                block={block}
-                onChangeType={onChangeType}
-                onDelete={onDelete}
-                onClose={() => setShowOptionsMenu(false)}
-              />
-            </>
-          )}
+          {renderOptionsMenu()}
         </div>
-        
         <div {...dragHandleProps} className="cursor-grab" onClick={handleHandleClick}>
           <GripVertical className="w-4 h-4" />
         </div>
       </div>
-      
       <textarea
         ref={inputRef as any}
         value={block.content}
         onChange={handleContentChange}
         onKeyDown={handleKeyDown}
         placeholder={getPlaceholder()}
-        className={cn(
-          "block-content resize-none bg-transparent",
-          getTextStyles()
-        )}
+        className={cn("block-content resize-none bg-transparent", getTextStyles())}
         rows={1}
       />
     </div>
@@ -363,10 +272,7 @@ export function BlockTypeMenu({ onSelect, onClose }: BlockTypeMenuProps) {
       {blockTypes.map(({ type, icon: Icon, label }) => (
         <button
           key={type}
-          onClick={() => {
-            onSelect(type);
-            onClose();
-          }}
+          onClick={() => { onSelect(type); onClose(); }}
           className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-[hsl(var(--notion-hover))] transition-colors"
         >
           <Icon className="w-4 h-4 text-[hsl(var(--notion-icon))]" />

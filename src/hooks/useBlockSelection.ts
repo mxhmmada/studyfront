@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, RefObject } from 'react';
+import { Block } from '@/types/models';
 
 export interface SelectionRect {
   startX: number;
@@ -7,14 +8,28 @@ export interface SelectionRect {
   endY: number;
 }
 
-export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
+export function useBlockSelection(containerRef: RefObject<HTMLDivElement>, blocks?: Block[]) {
   const [selectedBlockIds, setSelectedBlockIds] = useState<Set<string>>(new Set());
   const [isSelecting, setIsSelecting] = useState(false);
   const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
+  const [lastSelectedBlockId, setLastSelectedBlockId] = useState<string | null>(null);
 
   const selectBlock = useCallback((blockId: string, addToSelection = false) => {
-    setSelectedBlockIds(prev => {
-      if (addToSelection) {
+    if (addToSelection && blocks) {
+      // Check if Shift is held for range selection
+      if (lastSelectedBlockId) {
+        const lastIndex = blocks.findIndex(b => b.id === lastSelectedBlockId);
+        const currentIndex = blocks.findIndex(b => b.id === blockId);
+        if (lastIndex !== -1 && currentIndex !== -1) {
+          const start = Math.min(lastIndex, currentIndex);
+          const end = Math.max(lastIndex, currentIndex);
+          const rangeIds = blocks.slice(start, end + 1).map(b => b.id);
+          setSelectedBlockIds(new Set(rangeIds));
+          return;
+        }
+      }
+      // Ctrl/Cmd toggle
+      setSelectedBlockIds(prev => {
         const newSet = new Set(prev);
         if (newSet.has(blockId)) {
           newSet.delete(blockId);
@@ -22,13 +37,16 @@ export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
           newSet.add(blockId);
         }
         return newSet;
-      }
-      return new Set([blockId]);
-    });
-  }, []);
+      });
+    } else {
+      setSelectedBlockIds(new Set([blockId]));
+    }
+    setLastSelectedBlockId(blockId);
+  }, [blocks, lastSelectedBlockId]);
 
   const clearSelection = useCallback(() => {
     setSelectedBlockIds(new Set());
+    setLastSelectedBlockId(null);
   }, []);
 
   const isBlockSelected = useCallback((blockId: string) => {
@@ -37,12 +55,15 @@ export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
 
   // Handle drag selection
   const handleMouseDown = useCallback((e: MouseEvent) => {
-    // Only start selection if clicking on empty editor space
     const target = e.target as HTMLElement;
     if (!containerRef.current) return;
     
     // Don't start selection if clicking on a block or control
     if (target.closest('.block-wrapper') || target.closest('button') || target.closest('input') || target.closest('textarea')) {
+      // If clicking inside content (not on drag handle), clear selection
+      if (!target.closest('.block-handle') && !target.closest('[data-block-id]')) {
+        clearSelection();
+      }
       return;
     }
 
@@ -64,7 +85,6 @@ export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
 
     setSelectionRect(prev => prev ? { ...prev, endX, endY } : null);
 
-    // Find blocks that intersect with selection rectangle
     const blocks = containerRef.current.querySelectorAll('.block-wrapper');
     const newSelectedIds = new Set<string>();
 
@@ -80,7 +100,6 @@ export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
       const blockTop = blockRect.top - rect.top;
       const blockBottom = blockRect.bottom - rect.top;
 
-      // Check intersection
       if (!(blockRight < selLeft || blockLeft > selRight || blockBottom < selTop || blockTop > selBottom)) {
         const blockId = block.getAttribute('data-block-id');
         if (blockId) newSelectedIds.add(blockId);
@@ -95,17 +114,15 @@ export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
     setSelectionRect(null);
   }, []);
 
-  // Handle keyboard shortcuts for selected blocks
+  // Keyboard shortcuts for selected blocks
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (selectedBlockIds.size === 0) return;
     
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      // Don't handle if we're in an input/textarea
       if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') {
         return;
       }
       e.preventDefault();
-      // The parent component should handle actual deletion
       const event = new CustomEvent('deleteSelectedBlocks', { detail: { blockIds: Array.from(selectedBlockIds) } });
       document.dispatchEvent(event);
     }
@@ -114,6 +131,18 @@ export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
       clearSelection();
     }
   }, [selectedBlockIds, clearSelection]);
+
+  // Clear selection when clicking outside
+  useEffect(() => {
+    const handleGlobalClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!containerRef.current?.contains(target)) {
+        clearSelection();
+      }
+    };
+    document.addEventListener('click', handleGlobalClick);
+    return () => document.removeEventListener('click', handleGlobalClick);
+  }, [containerRef, clearSelection]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -132,21 +161,13 @@ export function useBlockSelection(containerRef: RefObject<HTMLDivElement>) {
     };
   }, [containerRef, handleMouseDown, handleMouseMove, handleMouseUp, handleKeyDown]);
 
-  // Get selection rectangle style
   const getSelectionRectStyle = () => {
     if (!selectionRect || !isSelecting) return null;
-    
     const left = Math.min(selectionRect.startX, selectionRect.endX);
     const top = Math.min(selectionRect.startY, selectionRect.endY);
     const width = Math.abs(selectionRect.endX - selectionRect.startX);
     const height = Math.abs(selectionRect.endY - selectionRect.startY);
-
-    return {
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${width}px`,
-      height: `${height}px`,
-    };
+    return { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` };
   };
 
   return {
