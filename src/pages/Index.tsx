@@ -35,9 +35,11 @@ const Index = () => {
     tabs,
     activeTab,
     activeTabId,
+    tabsLoaded,
     addTab,
     closeTab,
     switchTab,
+    reorderTabs,
     loadPageInActiveTab,
     openAITab,
     setSection,
@@ -47,7 +49,7 @@ const Index = () => {
     setWorkspaceId,
     updateTab,
     updateTabLabel,
-  } = useTabs(currentWorkspaceId, currentWorkspace?.name || 'Notes');
+  } = useTabs(user?.id, currentWorkspaceId, currentWorkspace?.name || 'Notes');
 
   // Sync tab workspace when workspace changes externally
   useEffect(() => {
@@ -56,12 +58,7 @@ const Index = () => {
     }
   }, [currentWorkspaceId]);
 
-  // Update tab label when workspace name loads
-  useEffect(() => {
-    if (currentWorkspace) {
-      updateTabLabel(activeTabId, currentWorkspace.name);
-    }
-  }, [currentWorkspace?.name, activeTabId]);
+  // Remove: Do NOT set tab label to workspace name — tabs are named after their content
 
   // Use the active tab's workspace for pages
   const effectiveWorkspaceId = activeTab.workspaceId || currentWorkspaceId;
@@ -125,7 +122,7 @@ const Index = () => {
   }
 
   // Data loading
-  if (workspacesLoading || !isLoaded) {
+  if (workspacesLoading || !isLoaded || !tabsLoaded) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="animate-pulse text-muted-foreground">Loading workspace...</div>
@@ -143,7 +140,7 @@ const Index = () => {
         switchTab(existingTab.id);
       } else {
         // Load page in current active tab
-        loadPageInActiveTab(effectiveWorkspaceId, id, page.title || 'Untitled', page.icon || '📄');
+        loadPageInActiveTab(effectiveWorkspaceId, id, page.title || 'Untitled', page.icon || '');
       }
     }
     selectPage(id);
@@ -187,14 +184,16 @@ const Index = () => {
     }
 
     // Load the new page in the active tab
-    loadPageInActiveTab(effectiveWorkspaceId, childId, newPage.title || 'Untitled', newPage.icon || '📄');
+    loadPageInActiveTab(effectiveWorkspaceId, childId, newPage.title || 'Untitled', newPage.icon || '');
   };
 
   const handleAddTab = () => {
-    addTab(effectiveWorkspaceId, currentWorkspace?.name || 'New Tab', {
+    addTab(effectiveWorkspaceId, 'New Tab', {
       type: 'section',
-      icon: '📝',
+      icon: '',
     });
+    // Open search immediately so user can pick what to display
+    setSearchOpen(true);
   };
 
   const handleUpdatePage = (updatedPage: Page) => {
@@ -204,7 +203,7 @@ const Index = () => {
       if (tab.type === 'page' && tab.selectedPageId === updatedPage.id) {
         updateTab(tab.id, {
           label: updatedPage.title || 'Untitled',
-          icon: updatedPage.icon || '📄',
+          icon: updatedPage.icon || '',
         });
       }
     });
@@ -298,7 +297,7 @@ const Index = () => {
             handleAddSubpage(parentId);
           } else {
             const newPage = addPage();
-            loadPageInActiveTab(effectiveWorkspaceId, newPage.id, newPage.title || 'Untitled', newPage.icon || '📄');
+            loadPageInActiveTab(effectiveWorkspaceId, newPage.id, newPage.title || 'Untitled', newPage.icon || '');
           }
         }}
         onDeletePage={deletePage}
@@ -326,6 +325,7 @@ const Index = () => {
           onSwitchTab={switchTab}
           onCloseTab={closeTab}
           onAddTab={handleAddTab}
+          onReorderTabs={reorderTabs}
         />
 
         <div className="flex-1 min-h-0 overflow-hidden">

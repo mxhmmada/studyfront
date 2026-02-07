@@ -108,8 +108,8 @@ export function Sidebar({
 
       <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
 
-      {/* Search */}
-      <div className="px-2">
+      {/* Search + StudyFront AI — adjacent, no divider between them */}
+      <div className="px-2 space-y-0.5">
         <button onClick={onOpenSearch} className="sidebar-item w-full justify-between">
           <div className="flex items-center gap-2">
             <Search className="w-4 h-4 text-[hsl(var(--notion-icon))]" />
@@ -117,18 +117,13 @@ export function Sidebar({
           </div>
           <span className="text-xs text-muted-foreground">Ctrl+K</span>
         </button>
-      </div>
 
-      <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
-
-      {/* Studyfront AI */}
-      <div className="px-2">
         <button
           onClick={() => onChangeSection('ai')}
           className={cn("sidebar-item w-full", activeSection === 'ai' && "sidebar-item-active")}
         >
           <Sparkles className="w-4 h-4 text-[hsl(var(--notion-icon))]" />
-          <span>Studyfront AI</span>
+          <span>StudyFront AI</span>
         </button>
       </div>
 
