@@ -11,7 +11,7 @@ export const createNewPage = (parentId?: string): Page => {
   return {
     id: uuidv4(),
     title: '',
-    icon: getRandomEmoji(),
+    icon: '', // No icon by default
     banner: null,
     parentId: parentId || null,
     blocks: [createNewBlock('text')],

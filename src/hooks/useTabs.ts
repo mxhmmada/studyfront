@@ -1,13 +1,64 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Tab, TabType, SidebarSection, NotesSubSection, MainView, createTab } from '@/types/tabs';
+import { supabase } from '@/integrations/supabase/client';
 
-export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string) {
+export function useTabs(userId: string | undefined, defaultWorkspaceId: string | null, defaultLabel: string) {
   const [tabs, setTabs] = useState<Tab[]>(() => [
-    createTab(defaultWorkspaceId, defaultLabel, { type: 'section', icon: '📝' }),
+    createTab(defaultWorkspaceId, 'New Tab', { type: 'section', icon: '' }),
   ]);
   const [activeTabId, setActiveTabId] = useState<string>(tabs[0]?.id);
+  const [loaded, setLoaded] = useState(false);
+  const saveTimer = useRef<NodeJS.Timeout | null>(null);
 
   const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
+
+  // Load tabs from database on mount
+  useEffect(() => {
+    if (!userId) return;
+    
+    const loadTabs = async () => {
+      const { data } = await supabase
+        .from('user_tabs')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (data && Array.isArray(data.tabs) && data.tabs.length > 0) {
+        const loadedTabs = data.tabs as unknown as Tab[];
+        setTabs(loadedTabs);
+        if (data.active_tab_id && loadedTabs.some(t => t.id === data.active_tab_id)) {
+          setActiveTabId(data.active_tab_id);
+        } else {
+          setActiveTabId(loadedTabs[0].id);
+        }
+      }
+      setLoaded(true);
+    };
+    
+    loadTabs();
+  }, [userId]);
+
+  // Save tabs to database (debounced)
+  const saveTabsToDb = useCallback((newTabs: Tab[], newActiveTabId: string) => {
+    if (!userId) return;
+    
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      await supabase
+        .from('user_tabs')
+        .upsert({
+          user_id: userId,
+          tabs: newTabs as any,
+          active_tab_id: newActiveTabId,
+        }, { onConflict: 'user_id' });
+    }, 800);
+  }, [userId]);
+
+  // Auto-save whenever tabs or activeTabId change
+  useEffect(() => {
+    if (!loaded || !userId) return;
+    saveTabsToDb(tabs, activeTabId);
+  }, [tabs, activeTabId, loaded, userId, saveTabsToDb]);
 
   const addTab = useCallback((workspaceId: string | null, label: string, opts?: { type?: TabType; icon?: string; selectedPageId?: string | null; section?: SidebarSection }) => {
     const newTab = createTab(workspaceId, label, opts);
@@ -35,6 +86,15 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
     setActiveTabId(tabId);
   }, []);
 
+  const reorderTabs = useCallback((fromIndex: number, toIndex: number) => {
+    setTabs(prev => {
+      const result = [...prev];
+      const [moved] = result.splice(fromIndex, 1);
+      result.splice(toIndex, 0, moved);
+      return result;
+    });
+  }, []);
+
   // Load a page into the currently active tab (replaces its content)
   const loadPageInActiveTab = useCallback((workspaceId: string | null, pageId: string, pageTitle: string, pageIcon: string) => {
     updateTab(activeTabId, {
@@ -42,7 +102,7 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
       workspaceId,
       selectedPageId: pageId,
       label: pageTitle || 'Untitled',
-      icon: pageIcon || '📄',
+      icon: pageIcon || '',
       section: 'notes',
       mainView: 'content',
     });
@@ -57,7 +117,7 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
     }
     return addTab(workspaceId, 'StudyFront AI', {
       type: 'ai',
-      icon: '🧠',
+      icon: '✨',
       section: 'ai',
     });
   }, [tabs, addTab]);
@@ -96,10 +156,12 @@ export function useTabs(defaultWorkspaceId: string | null, defaultLabel: string)
     tabs,
     activeTab,
     activeTabId,
+    tabsLoaded: loaded,
     addTab,
     closeTab,
     updateTab,
     switchTab,
+    reorderTabs,
     loadPageInActiveTab,
     openAITab,
     setSection,

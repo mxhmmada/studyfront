@@ -56,7 +56,7 @@ function dbToPage(row: DbPage): Page {
   return {
     id: row.id,
     title: row.title,
-    icon: row.icon || '📄',
+    icon: row.icon || '',
     banner: row.banner,
     bannerOffsetY: row.banner_offset_y ?? 0,
     parentId: row.parent_id,
@@ -165,8 +165,8 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
 
   const addPage = useCallback((parentId?: string, preGeneratedId?: string): Page => {
     const id = preGeneratedId || uuidv4();
-    const emojis = ['📝', '📄', '📋', '📌', '📎', '🗒️', '💡', '⭐', '🎯', '📚'];
-    const icon = emojis[Math.floor(Math.random() * emojis.length)];
+    // No icon by default — user adds one explicitly
+    const icon = '';
     
     const newPage: Page = {
       id,
@@ -191,7 +191,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       user_id: userId!,
       workspace_id: workspaceId!,
       title: '',
-      icon,
+      icon: null,
       parent_id: parentId || null,
       blocks: newPage.blocks as any,
     }).then(({ error }) => {
@@ -207,7 +207,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     const sanitized = {
       ...updatedPage,
       title: sanitizeTitle(updatedPage.title),
-      icon: sanitizeIcon(updatedPage.icon) || '📄',
+      icon: sanitizeIcon(updatedPage.icon) || '',
       banner: sanitizeBanner(updatedPage.banner),
       blocks: validateBlocks(updatedPage.blocks),
       updatedAt: Date.now(),

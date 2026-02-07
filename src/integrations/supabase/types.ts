@@ -26,6 +26,7 @@ export type Database = {
           is_deleted: boolean
           original_parent_id: string | null
           parent_id: string | null
+          sort_order: number
           title: string
           updated_at: string
           user_id: string
@@ -42,6 +43,7 @@ export type Database = {
           is_deleted?: boolean
           original_parent_id?: string | null
           parent_id?: string | null
+          sort_order?: number
           title?: string
           updated_at?: string
           user_id: string
@@ -58,6 +60,7 @@ export type Database = {
           is_deleted?: boolean
           original_parent_id?: string | null
           parent_id?: string | null
+          sort_order?: number
           title?: string
           updated_at?: string
           user_id?: string
@@ -105,6 +108,33 @@ export type Database = {
           email?: string | null
           id?: string
           name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_tabs: {
+        Row: {
+          active_tab_id: string | null
+          created_at: string
+          id: string
+          tabs: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active_tab_id?: string | null
+          created_at?: string
+          id?: string
+          tabs?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active_tab_id?: string | null
+          created_at?: string
+          id?: string
+          tabs?: Json
           updated_at?: string
           user_id?: string
         }
