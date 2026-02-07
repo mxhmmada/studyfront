@@ -2,6 +2,36 @@ import { useState, useRef, useEffect } from 'react';
 import { Image, Upload, Trash2, Crop, Move } from 'lucide-react';
 import { Block } from '@/types/models';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+const MAX_IMAGE_DIMENSION = 4096;
+
+function validateImageFile(file: File): string | null {
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    return `Image is too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Maximum size is 5MB.`;
+  }
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    return `Unsupported image type "${file.type}". Allowed: JPEG, PNG, GIF, WebP, SVG.`;
+  }
+  return null;
+}
+
+function validateImageDimensions(dataUrl: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.onload = () => {
+      if (img.width > MAX_IMAGE_DIMENSION || img.height > MAX_IMAGE_DIMENSION) {
+        resolve(`Image dimensions (${img.width}x${img.height}) exceed maximum of ${MAX_IMAGE_DIMENSION}px.`);
+      } else {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve('Failed to load image for validation.');
+    img.src = dataUrl;
+  });
+}
 
 interface ImageBlockEditorProps {
   block: Block;
@@ -35,16 +65,32 @@ export function ImageBlockEditor({ block, onUpdate, onDelete }: ImageBlockEditor
     onUpdate({ ...block, metadata: JSON.stringify(newMeta) });
   };
 
+  const processImageFile = async (file: File) => {
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      const dataUrl = event.target?.result as string;
+      const dimensionError = await validateImageDimensions(dataUrl);
+      if (dimensionError) {
+        toast.error(dimensionError);
+        return;
+      }
+      onUpdate({ ...block, content: dataUrl });
+      setCropOffset({ x: 0, y: 0 });
+      setImageWidth(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        onUpdate({ ...block, content: event.target?.result as string });
-        setCropOffset({ x: 0, y: 0 });
-        setImageWidth(null);
-      };
-      reader.readAsDataURL(file);
+      processImageFile(file);
     }
   };
 
@@ -53,15 +99,10 @@ export function ImageBlockEditor({ block, onUpdate, onDelete }: ImageBlockEditor
     e.stopPropagation();
     const file = e.dataTransfer.files[0];
     if (file && file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        onUpdate({ ...block, content: event.target?.result as string });
-        setCropOffset({ x: 0, y: 0 });
-        setImageWidth(null);
-      };
-      reader.readAsDataURL(file);
+      processImageFile(file);
     }
   };
+
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
