@@ -10,16 +10,11 @@ export interface Profile {
   avatar_url: string | null;
 }
 
-// Admin dev account constants
-const ADMIN_USERNAME = 'admin';
-const ADMIN_PASSWORD = '1234';
-
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isAdminSession, setIsAdminSession] = useState(false);
 
   // Fetch profile for a user
   const fetchProfile = useCallback(async (userId: string) => {
@@ -49,22 +44,6 @@ export function useAuth() {
   }, []);
 
   useEffect(() => {
-    // Check for persisted admin session
-    const adminSession = localStorage.getItem('studyfront_admin_session');
-    if (adminSession === 'true') {
-      setIsAdminSession(true);
-      setUser({ id: 'admin-dev', email: 'admin@studyfront.dev' } as any);
-      setProfile({
-        id: 'admin-dev',
-        user_id: 'admin-dev',
-        name: 'Admin (Dev)',
-        email: 'admin@studyfront.dev',
-        avatar_url: null,
-      });
-      setLoading(false);
-      return;
-    }
-
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, newSession) => {
@@ -113,35 +92,12 @@ export function useAuth() {
     return { data, error };
   }, []);
 
-  // Admin dev login — bypasses real auth
-  const adminSignIn = useCallback(async (username: string, password: string): Promise<{ error: any }> => {
-    if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
-      localStorage.setItem('studyfront_admin_session', 'true');
-      setIsAdminSession(true);
-      setUser({ id: 'admin-dev', email: 'admin@studyfront.dev' } as any);
-      setProfile({
-        id: 'admin-dev',
-        user_id: 'admin-dev',
-        name: 'Admin (Dev)',
-        email: 'admin@studyfront.dev',
-        avatar_url: null,
-      });
-      return { error: null };
-    }
-    return { error: { message: 'Invalid admin credentials' } };
-  }, []);
-
   const signOut = useCallback(async () => {
-    if (isAdminSession) {
-      localStorage.removeItem('studyfront_admin_session');
-      setIsAdminSession(false);
-    } else {
-      await supabase.auth.signOut();
-    }
+    await supabase.auth.signOut();
     setUser(null);
     setSession(null);
     setProfile(null);
-  }, [isAdminSession]);
+  }, []);
 
   return {
     user,
@@ -150,8 +106,7 @@ export function useAuth() {
     loading,
     signUp,
     signIn,
-    adminSignIn,
     signOut,
-    isAuthenticated: !!session || isAdminSession,
+    isAuthenticated: !!session,
   };
 }

@@ -2,6 +2,37 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Page, Block } from '@/types/models';
 import { v4 as uuidv4 } from 'uuid';
+import { toast } from 'sonner';
+
+// --- Input validation constants ---
+const MAX_TITLE_LENGTH = 255;
+const MAX_ICON_LENGTH = 50;
+const MAX_BANNER_LENGTH = 2048;
+const MAX_BLOCKS_COUNT = 500;
+
+function sanitizeTitle(title: string): string {
+  return title.slice(0, MAX_TITLE_LENGTH);
+}
+
+function sanitizeIcon(icon: string | null): string | null {
+  if (!icon) return null;
+  return icon.slice(0, MAX_ICON_LENGTH);
+}
+
+function sanitizeBanner(banner: string | null): string | null {
+  if (!banner) return null;
+  return banner.slice(0, MAX_BANNER_LENGTH);
+}
+
+function validateBlocks(blocks: Block[]): Block[] {
+  if (!Array.isArray(blocks)) return [];
+  return blocks.slice(0, MAX_BLOCKS_COUNT).map(block => ({
+    ...block,
+    id: block.id || uuidv4(),
+    type: block.type || 'text',
+    content: typeof block.content === 'string' ? block.content.slice(0, 10000) : (block.content ?? ''),
+  }));
+}
 
 interface DbPage {
   id: string;
@@ -63,7 +94,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       .eq('workspace_id', workspaceId);
 
     if (error) {
-      console.error('Error fetching pages:', error);
+      toast.error('Unable to load pages. Please try again.');
       setLoading(false);
       return;
     }
@@ -110,19 +141,22 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     if (existing) clearTimeout(existing);
 
     const timer = setTimeout(async () => {
-      await supabase
+      const { error } = await supabase
         .from('pages')
         .update({
-          title: page.title,
-          icon: page.icon,
-          banner: page.banner || null,
+          title: sanitizeTitle(page.title),
+          icon: sanitizeIcon(page.icon),
+          banner: sanitizeBanner(page.banner || null),
           banner_offset_y: page.bannerOffsetY ?? 0,
           parent_id: page.parentId || null,
-          blocks: page.blocks as any,
+          blocks: validateBlocks(page.blocks) as any,
           updated_at: new Date().toISOString(),
         })
         .eq('id', page.id);
       
+      if (error) {
+        toast.error('Unable to save changes. Please try again.');
+      }
       debounceTimers.current.delete(page.id);
     }, 500);
 
@@ -161,16 +195,25 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       parent_id: parentId || null,
       blocks: newPage.blocks as any,
     }).then(({ error }) => {
-      if (error) console.error('Error inserting page:', error);
+      if (error) {
+        toast.error('Unable to create page. Please try again.');
+      }
     });
 
     return newPage;
   }, [userId, workspaceId]);
 
   const updatePage = useCallback((updatedPage: Page) => {
-    const withTimestamp = { ...updatedPage, updatedAt: Date.now() };
-    setPages(prev => prev.map(p => p.id === updatedPage.id ? withTimestamp : p));
-    savePageToDb(withTimestamp);
+    const sanitized = {
+      ...updatedPage,
+      title: sanitizeTitle(updatedPage.title),
+      icon: sanitizeIcon(updatedPage.icon) || '📄',
+      banner: sanitizeBanner(updatedPage.banner),
+      blocks: validateBlocks(updatedPage.blocks),
+      updatedAt: Date.now(),
+    };
+    setPages(prev => prev.map(p => p.id === updatedPage.id ? sanitized : p));
+    savePageToDb(sanitized);
   }, [savePageToDb]);
 
   const deletePage = useCallback((pageId: string) => {
@@ -210,7 +253,9 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
         deleted_at: new Date().toISOString(),
         original_parent_id: page?.parentId || null,
       }).eq('id', id).then(({ error }) => {
-        if (error) console.error('Error soft-deleting page:', error);
+        if (error) {
+          toast.error('Unable to delete page. Please try again.');
+        }
       });
     }
 
@@ -245,14 +290,18 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       parent_id: restoredPage.parentId || null,
       original_parent_id: null,
     }).eq('id', pageId).then(({ error }) => {
-      if (error) console.error('Error restoring page:', error);
+      if (error) {
+        toast.error('Unable to restore page. Please try again.');
+      }
     });
   }, [trashedPages, pages]);
 
   const permanentlyDeletePage = useCallback((pageId: string) => {
     setTrashedPages(prev => prev.filter(p => p.id !== pageId));
     supabase.from('pages').delete().eq('id', pageId).then(({ error }) => {
-      if (error) console.error('Error permanently deleting page:', error);
+      if (error) {
+        toast.error('Unable to permanently delete page. Please try again.');
+      }
     });
   }, []);
 
@@ -272,7 +321,9 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       parent_id: newParentId,
       updated_at: new Date().toISOString(),
     }).eq('id', pageId).then(({ error }) => {
-      if (error) console.error('Error moving page:', error);
+      if (error) {
+        toast.error('Unable to move page. Please try again.');
+      }
     });
   }, [pages]);
 
