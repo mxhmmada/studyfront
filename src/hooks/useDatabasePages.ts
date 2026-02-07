@@ -46,6 +46,7 @@ interface DbPage {
   original_parent_id: string | null;
   blocks: any;
   is_deleted: boolean;
+  is_favorite: boolean;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -62,6 +63,7 @@ function dbToPage(row: DbPage): Page {
     parentId: row.parent_id,
     workspaceId: row.workspace_id,
     blocks: (row.blocks as Block[]) || [],
+    isFavorite: row.is_favorite ?? false,
     createdAt: new Date(row.created_at).getTime(),
     updatedAt: new Date(row.updated_at).getTime(),
   };
@@ -110,7 +112,6 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     setPages(activePages);
     setTrashedPages(deleted);
 
-    // Restore selected page
     const savedSelectedId = localStorage.getItem(`sf-page-${workspaceId}`);
     if (savedSelectedId && activePages.some(p => p.id === savedSelectedId)) {
       setSelectedPageId(savedSelectedId);
@@ -125,7 +126,6 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     fetchPages();
   }, [fetchPages]);
 
-  // Save selected page to localStorage
   useEffect(() => {
     if (workspaceId && selectedPageId) {
       localStorage.setItem(`sf-page-${workspaceId}`, selectedPageId);
@@ -136,7 +136,6 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
   const savePageToDb = useCallback((page: Page) => {
     if (!userId || !workspaceId) return;
     
-    // Clear existing timer for this page
     const existing = debounceTimers.current.get(page.id);
     if (existing) clearTimeout(existing);
 
@@ -150,6 +149,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
           banner_offset_y: page.bannerOffsetY ?? 0,
           parent_id: page.parentId || null,
           blocks: validateBlocks(page.blocks) as any,
+          is_favorite: page.isFavorite ?? false,
           updated_at: new Date().toISOString(),
         })
         .eq('id', page.id);
@@ -165,27 +165,24 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
 
   const addPage = useCallback((parentId?: string, preGeneratedId?: string): Page => {
     const id = preGeneratedId || uuidv4();
-    // No icon by default — user adds one explicitly
-    const icon = '';
     
     const newPage: Page = {
       id,
       title: '',
-      icon,
+      icon: '',
       banner: null,
       bannerOffsetY: 0,
       parentId: parentId || null,
       workspaceId: workspaceId!,
       blocks: [{ id: uuidv4(), type: 'text', content: '' }],
+      isFavorite: false,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
 
-    // Optimistic update — just add the page
     setPages(prev => [...prev, newPage]);
     setSelectedPageId(id);
 
-    // Async DB insert (fire and forget)
     supabase.from('pages').insert({
       id,
       user_id: userId!,
@@ -194,6 +191,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       icon: null,
       parent_id: parentId || null,
       blocks: newPage.blocks as any,
+      is_favorite: false,
     }).then(({ error }) => {
       if (error) {
         toast.error('Unable to create page. Please try again.');
@@ -216,6 +214,17 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     savePageToDb(sanitized);
   }, [savePageToDb]);
 
+  const toggleFavorite = useCallback((pageId: string) => {
+    setPages(prev => prev.map(p => {
+      if (p.id === pageId) {
+        const updated = { ...p, isFavorite: !p.isFavorite, updatedAt: Date.now() };
+        savePageToDb(updated);
+        return updated;
+      }
+      return p;
+    }));
+  }, [savePageToDb]);
+
   const deletePage = useCallback((pageId: string) => {
     const getAllDescendantIds = (id: string): string[] => {
       const children = pages.filter(p => p.parentId === id);
@@ -225,7 +234,6 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     const idsToDelete = getAllDescendantIds(pageId);
     const pagesToTrash = pages.filter(p => idsToDelete.includes(p.id));
     
-    // Optimistic: move to trash
     const now = Date.now();
     const trashed = pagesToTrash.map(p => ({
       ...p,
@@ -245,7 +253,6 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       return cleaned;
     });
 
-    // Async DB updates
     for (const id of idsToDelete) {
       const page = pagesToTrash.find(p => p.id === id);
       supabase.from('pages').update({
@@ -259,7 +266,6 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       });
     }
 
-    // Clean parent page blocks
     const parentPage = pages.find(p => p.blocks.some(b => b.type === 'page' && idsToDelete.includes(b.content)));
     if (parentPage) {
       savePageToDb({
@@ -339,6 +345,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     isLoaded: !loading,
     addPage,
     updatePage,
+    toggleFavorite,
     deletePage,
     restorePage,
     permanentlyDeletePage,

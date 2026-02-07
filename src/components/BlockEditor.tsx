@@ -5,6 +5,7 @@ import { Page, Block } from '@/types/models';
 import { createNewBlock, createNewPage } from '@/utils/pageHelpers';
 import { BlockEditorItem, BlockEditorItemRef, BlockTypeMenu } from './BlockEditorItem';
 import { useBlockSelection } from '@/hooks/useBlockSelection';
+import { v4 as uuidv4 } from 'uuid';
 
 interface BlockEditorProps {
   page: Page;
@@ -26,10 +27,8 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
   const blockRefs = useRef<Map<string, React.RefObject<BlockEditorItemRef>>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
   
-  // Block selection
-  const { selectedBlockIds, selectBlock, clearSelection, isBlockSelected, isSelecting, selectionRectStyle } = useBlockSelection(containerRef);
+  const { selectedBlockIds, selectBlock, clearSelection, isBlockSelected, isSelecting, selectionRectStyle } = useBlockSelection(containerRef, page.blocks);
 
-  // Handle delete selected blocks event
   useEffect(() => {
     const handleDeleteSelected = (e: CustomEvent<{ blockIds: string[] }>) => {
       const blockIds = e.detail.blockIds;
@@ -37,7 +36,6 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
       
       const newBlocks = page.blocks.filter(b => !blockIds.includes(b.id));
       if (newBlocks.length === 0) {
-        // Keep at least one empty block
         const newBlock = createNewBlock('text');
         setLastCreatedBlockId(newBlock.id);
         onUpdatePage({ ...page, blocks: [newBlock] });
@@ -50,6 +48,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     document.addEventListener('deleteSelectedBlocks', handleDeleteSelected as EventListener);
     return () => document.removeEventListener('deleteSelectedBlocks', handleDeleteSelected as EventListener);
   }, [page, onUpdatePage, clearSelection]);
+
   useImperativeHandle(ref, () => ({
     focusFirstBlock: () => {
       if (page.blocks.length > 0) {
@@ -62,7 +61,6 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     }
   }));
 
-  // Create or get ref for a block
   const getBlockRef = (blockId: string) => {
     if (!blockRefs.current.has(blockId)) {
       blockRefs.current.set(blockId, createRef<BlockEditorItemRef>());
@@ -70,7 +68,6 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     return blockRefs.current.get(blockId)!;
   };
 
-  // Focus on newly created block
   useEffect(() => {
     if (focusIndex !== null && page.blocks[focusIndex]) {
       const block = page.blocks[focusIndex];
@@ -83,12 +80,10 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     }
   }, [focusIndex, page.blocks, focusAtEnd]);
 
-  // Handle paste for images
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
-
       for (let i = 0; i < items.length; i++) {
         if (items[i].type.indexOf('image') !== -1) {
           const file = items[i].getAsFile();
@@ -104,28 +99,22 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
         }
       }
     };
-
     document.addEventListener('paste', handlePaste);
     return () => document.removeEventListener('paste', handlePaste);
   }, [page]);
 
   const updateBlock = useCallback((updatedBlock: Block) => {
-    const newBlocks = page.blocks.map(b => 
-      b.id === updatedBlock.id ? updatedBlock : b
-    );
+    const newBlocks = page.blocks.map(b => b.id === updatedBlock.id ? updatedBlock : b);
     onUpdatePage({ ...page, blocks: newBlocks });
   }, [page, onUpdatePage]);
 
   const changeBlockType = useCallback((blockId: string, newType: Block['type']) => {
-    const newBlocks = page.blocks.map(b => 
-      b.id === blockId ? { ...b, type: newType } : b
-    );
+    const newBlocks = page.blocks.map(b => b.id === blockId ? { ...b, type: newType } : b);
     onUpdatePage({ ...page, blocks: newBlocks });
   }, [page, onUpdatePage]);
 
   const deleteBlock = useCallback((blockId: string) => {
     if (page.blocks.length <= 1) {
-      // Don't delete the last block, just clear it
       const newBlock = createNewBlock('text');
       setLastCreatedBlockId(newBlock.id);
       onUpdatePage({ ...page, blocks: [newBlock] });
@@ -135,8 +124,30 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     onUpdatePage({ ...page, blocks: newBlocks });
   }, [page, onUpdatePage]);
 
+  const duplicateBlock = useCallback((blockId: string) => {
+    const blockIndex = page.blocks.findIndex(b => b.id === blockId);
+    if (blockIndex === -1) return;
+    const original = page.blocks[blockIndex];
+    const duplicate: Block = { ...original, id: uuidv4(), createdAt: Date.now() };
+    const newBlocks = [...page.blocks];
+    newBlocks.splice(blockIndex + 1, 0, duplicate);
+    onUpdatePage({ ...page, blocks: newBlocks });
+  }, [page, onUpdatePage]);
+
+  const moveBlockToPage = useCallback((blockId: string, targetPageId: string) => {
+    const block = page.blocks.find(b => b.id === blockId);
+    if (!block) return;
+    // Remove from current page
+    const newBlocks = page.blocks.filter(b => b.id !== blockId);
+    onUpdatePage({ ...page, blocks: newBlocks });
+    // Add to target page
+    const targetPage = pages.find(p => p.id === targetPageId);
+    if (targetPage) {
+      onUpdatePage({ ...targetPage, blocks: [...targetPage.blocks, block] });
+    }
+  }, [page, pages, onUpdatePage]);
+
   const addBlock = useCallback((type: Block['type'] = 'text', content = '') => {
-    // If adding a page block, create a new child page first
     if (type === 'page') {
       const newPage = onAddPage(page.id);
       const newBlock = createNewBlock('page', newPage.id);
@@ -144,7 +155,6 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
       onUpdatePage({ ...page, blocks: [...page.blocks, newBlock] });
       return;
     }
-    
     const newBlock = createNewBlock(type, content);
     setLastCreatedBlockId(newBlock.id);
     onUpdatePage({ ...page, blocks: [...page.blocks, newBlock] });
@@ -152,7 +162,6 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
   }, [page, onUpdatePage, onAddPage]);
 
   const addBlockAfter = useCallback((index: number, type: Block['type'] = 'text') => {
-    // If adding a page block, create a new child page first
     if (type === 'page') {
       const newPage = onAddPage(page.id);
       const newBlock = createNewBlock('page', newPage.id);
@@ -162,34 +171,28 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
       onUpdatePage({ ...page, blocks: newBlocks });
       return;
     }
-    
     const newBlock = createNewBlock(type);
     const newBlocks = [...page.blocks];
     newBlocks.splice(index + 1, 0, newBlock);
     setLastCreatedBlockId(newBlock.id);
     onUpdatePage({ ...page, blocks: newBlocks });
-    // Focus the new block
     setFocusIndex(index + 1);
   }, [page, onUpdatePage, onAddPage]);
 
   const mergeWithPrevious = useCallback((index: number) => {
     if (index === 0) return;
-    
     const currentBlock = page.blocks[index];
     const prevBlock = page.blocks[index - 1];
-    
     if (prevBlock.type === 'text' && currentBlock.type === 'text') {
       const mergedContent = prevBlock.content + currentBlock.content;
       const newBlocks = page.blocks
         .map((b, i) => i === index - 1 ? { ...b, content: mergedContent } : b)
         .filter((_, i) => i !== index);
       onUpdatePage({ ...page, blocks: newBlocks });
-      // Focus the previous block at the end
       setFocusIndex(index - 1);
       setFocusAtEnd(true);
     } else {
       deleteBlock(currentBlock.id);
-      // Focus the previous block
       setFocusIndex(index - 1);
       setFocusAtEnd(true);
     }
@@ -197,30 +200,19 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
 
   const onDragEnd = useCallback((result: DropResult) => {
     if (!result.destination) return;
-    
     const items = Array.from(page.blocks);
     const [reorderedItem] = items.splice(result.source.index, 1);
     items.splice(result.destination.index, 0, reorderedItem);
-    
     onUpdatePage({ ...page, blocks: items });
   }, [page, onUpdatePage]);
 
-  // Determine if a block should show placeholder
   const shouldShowPlaceholder = (block: Block, index: number): boolean => {
-    // Only show placeholder on empty blocks
     if (block.content !== '') return false;
-    
-    // Show placeholder on the last empty block OR the most recently created empty block
     if (block.id === lastCreatedBlockId) return true;
-    
-    // Also show on last block if it's empty and there's no recently created block
     const isLastBlock = index === page.blocks.length - 1;
     if (isLastBlock && !lastCreatedBlockId) return true;
-    
-    // Check if last created block still exists, if not, show placeholder on last empty block
     const lastCreatedStillExists = page.blocks.some(b => b.id === lastCreatedBlockId);
     if (!lastCreatedStillExists && isLastBlock) return true;
-    
     return false;
   };
 
@@ -229,18 +221,11 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
       <DragDropContext onDragEnd={onDragEnd}>
         <Droppable droppableId="blocks">
           {(provided) => (
-            <div 
-              {...provided.droppableProps} 
-              ref={provided.innerRef}
-              className="space-y-1"
-            >
+            <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-1">
               {page.blocks.map((block, index) => (
                 <Draggable key={block.id} draggableId={block.id} index={index}>
                   {(provided, snapshot) => (
-                    <div
-                      ref={provided.innerRef}
-                      {...provided.draggableProps}
-                    >
+                    <div ref={provided.innerRef} {...provided.draggableProps}>
                       <BlockEditorItem
                         ref={getBlockRef(block.id)}
                         block={block}
@@ -252,6 +237,8 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
                         onChangeType={(type) => changeBlockType(block.id, type)}
                         onNavigateToPage={onNavigateToPage}
                         onSelect={selectBlock}
+                        onDuplicate={() => duplicateBlock(block.id)}
+                        onMoveTo={(pageId) => moveBlockToPage(block.id, pageId)}
                         isSelected={isBlockSelected(block.id)}
                         pages={pages}
                         dragHandleProps={provided.dragHandleProps}
@@ -268,26 +255,20 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
         </Droppable>
       </DragDropContext>
 
-      {/* Selection rectangle */}
       {isSelecting && selectionRectStyle && (
         <div className="selection-rect" style={selectionRectStyle} />
       )}
 
-      {/* Add block button */}
       <div className="relative mt-2">
         <button
           onClick={() => setShowAddMenu(!showAddMenu)}
-          className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground hover:bg-notion-hover rounded-md transition-colors"
+          className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground hover:bg-[hsl(var(--notion-hover))] rounded-md transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>Add a block</span>
         </button>
-        
         {showAddMenu && (
-          <BlockTypeMenu
-            onSelect={(type) => addBlock(type)}
-            onClose={() => setShowAddMenu(false)}
-          />
+          <BlockTypeMenu onSelect={(type) => addBlock(type)} onClose={() => setShowAddMenu(false)} />
         )}
       </div>
     </div>

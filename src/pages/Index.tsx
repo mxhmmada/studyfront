@@ -8,6 +8,8 @@ import { NotesPage } from '@/components/NotesPage';
 import { StudyfrontAI } from '@/components/StudyfrontAI';
 import { TrashPage } from '@/components/TrashPage';
 import { TabBar } from '@/components/TabBar';
+import { SecondaryBar } from '@/components/SecondaryBar';
+import { PomodoroPage } from '@/components/PomodoroPage';
 import { Auth } from '@/components/Auth';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspaces } from '@/hooks/useWorkspaces';
@@ -51,16 +53,12 @@ const Index = () => {
     updateTabLabel,
   } = useTabs(user?.id, currentWorkspaceId, currentWorkspace?.name || 'Notes');
 
-  // Sync tab workspace when workspace changes externally
   useEffect(() => {
     if (currentWorkspaceId && activeTab.workspaceId !== currentWorkspaceId) {
       setWorkspaceId(currentWorkspaceId);
     }
   }, [currentWorkspaceId]);
 
-  // Remove: Do NOT set tab label to workspace name — tabs are named after their content
-
-  // Use the active tab's workspace for pages
   const effectiveWorkspaceId = activeTab.workspaceId || currentWorkspaceId;
 
   const {
@@ -71,6 +69,7 @@ const Index = () => {
     isLoaded,
     addPage,
     updatePage,
+    toggleFavorite,
     deletePage,
     restorePage,
     permanentlyDeletePage,
@@ -81,23 +80,20 @@ const Index = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showStylePanel, setShowStylePanel] = useState(false);
 
-  // Sync selected page from tab to pages hook
   useEffect(() => {
     if (activeTab.selectedPageId !== selectedPageId) {
       selectPage(activeTab.selectedPageId);
     }
   }, [activeTab.selectedPageId]);
 
-  // Global keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl/Cmd + K → Search
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setSearchOpen(true);
       }
-      // Ctrl/Cmd + T → New tab
       if ((e.metaKey || e.ctrlKey) && e.key === 't') {
         e.preventDefault();
         handleAddTab();
@@ -107,7 +103,6 @@ const Index = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [effectiveWorkspaceId, currentWorkspace]);
 
-  // Auth loading
   if (authLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -116,12 +111,10 @@ const Index = () => {
     );
   }
 
-  // Not authenticated
   if (!isAuthenticated) {
     return <Auth onSignIn={signIn} onSignUp={signUp} />;
   }
 
-  // Data loading
   if (workspacesLoading || !isLoaded || !tabsLoaded) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -130,16 +123,13 @@ const Index = () => {
     );
   }
 
-  // When a page is selected from sidebar → load in active tab (NOT a new tab)
   const handleSelectPage = (id: string) => {
     const page = pages.find(p => p.id === id);
     if (page) {
-      // Check if this page is already open in any tab → focus that tab
       const existingTab = tabs.find(t => t.type === 'page' && t.selectedPageId === id);
       if (existingTab) {
         switchTab(existingTab.id);
       } else {
-        // Load page in current active tab
         loadPageInActiveTab(effectiveWorkspaceId, id, page.title || 'Untitled', page.icon || '');
       }
     }
@@ -168,12 +158,10 @@ const Index = () => {
     if (trashedPages.length === 1) setMainView('content');
   };
 
-  // Add subpage: creates child page AND inserts page block into parent
   const handleAddSubpage = (parentId: string) => {
     const childId = uuidv4();
     const newPage = addPage(parentId, childId);
 
-    // Insert a page block referencing the child into the parent
     const parentPage = pages.find(p => p.id === parentId);
     if (parentPage) {
       const pageBlock = { id: uuidv4(), type: 'page' as const, content: childId };
@@ -183,7 +171,6 @@ const Index = () => {
       });
     }
 
-    // Load the new page in the active tab
     loadPageInActiveTab(effectiveWorkspaceId, childId, newPage.title || 'Untitled', newPage.icon || '');
   };
 
@@ -192,13 +179,11 @@ const Index = () => {
       type: 'section',
       icon: '',
     });
-    // Open search immediately so user can pick what to display
     setSearchOpen(true);
   };
 
   const handleUpdatePage = (updatedPage: Page) => {
     updatePage(updatedPage);
-    // If the updated page is in an active tab, sync the tab label/icon
     tabs.forEach(tab => {
       if (tab.type === 'page' && tab.selectedPageId === updatedPage.id) {
         updateTab(tab.id, {
@@ -218,7 +203,25 @@ const Index = () => {
     }
   };
 
-  // Render main content based on active tab
+  const handleOpenPomodoro = () => {
+    const existing = tabs.find(t => t.label === 'Pomodoro');
+    if (existing) {
+      switchTab(existing.id);
+    } else {
+      addTab(effectiveWorkspaceId, 'Pomodoro', {
+        type: 'section',
+        icon: '⏱️',
+      });
+    }
+  };
+
+  // Get current page for secondary bar
+  const currentPage = activeTab.type === 'page' && activeTab.selectedPageId
+    ? pages.find(p => p.id === activeTab.selectedPageId) || null
+    : null;
+
+  const isPomodoro = activeTab.label === 'Pomodoro';
+
   const renderMainContent = () => {
     if (activeTab.mainView === 'trash') {
       return (
@@ -228,6 +231,11 @@ const Index = () => {
           onPermanentDelete={permanentlyDeletePage}
         />
       );
+    }
+
+    // Pomodoro tab
+    if (isPomodoro) {
+      return <PomodoroPage />;
     }
 
     // AI tab
@@ -262,7 +270,7 @@ const Index = () => {
       return <NotesPage onSelectSection={handleSelectSection} />;
     }
 
-    // Fallback: if selectedPage exists
+    // Fallback
     if (selectedPage) {
       return (
         <PageEditor
@@ -286,7 +294,6 @@ const Index = () => {
 
   return (
     <div className="flex h-screen w-full bg-background">
-      {/* Sidebar — full height, left column */}
       <Sidebar
         pages={pages}
         trashedPages={trashedPages}
@@ -309,6 +316,7 @@ const Index = () => {
         onOpenTrash={() => setMainView('trash')}
         activeSection={activeTab.section}
         onChangeSection={handleSidebarSectionChange}
+        onOpenPomodoro={handleOpenPomodoro}
         workspaces={workspaces}
         currentWorkspace={currentWorkspace}
         onSelectWorkspace={handleWorkspaceChange}
@@ -317,7 +325,6 @@ const Index = () => {
         onSignOut={signOut}
       />
 
-      {/* Content area — tab bar on top, content below */}
       <div className="flex flex-col flex-1 min-h-0 min-w-0">
         <TabBar
           tabs={tabs}
@@ -327,6 +334,17 @@ const Index = () => {
           onAddTab={handleAddTab}
           onReorderTabs={reorderTabs}
         />
+
+        {/* Secondary bar - only for pages */}
+        {currentPage && (
+          <SecondaryBar
+            currentPage={currentPage}
+            pages={pages}
+            onNavigateToPage={handleSelectPage}
+            onToggleFavorite={toggleFavorite}
+            onOpenPageOptions={() => setShowStylePanel(true)}
+          />
+        )}
 
         <div className="flex-1 min-h-0 overflow-hidden">
           {renderMainContent()}

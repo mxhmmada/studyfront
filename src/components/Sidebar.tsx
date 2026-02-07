@@ -1,4 +1,4 @@
-import { Search, Settings, Trash2, Plus, PanelLeft, PanelLeftClose, Sparkles, FileText, BookOpen } from 'lucide-react';
+import { Search, Settings, Trash2, Plus, PanelLeft, PanelLeftClose, Sparkles, FileText, BookOpen, Star, Timer } from 'lucide-react';
 import { Page } from '@/types/models';
 import { DbWorkspace } from '@/hooks/useWorkspaces';
 import { Profile } from '@/hooks/useAuth';
@@ -23,6 +23,7 @@ interface SidebarProps {
   onOpenTrash: () => void;
   activeSection: SidebarSection;
   onChangeSection: (section: SidebarSection) => void;
+  onOpenPomodoro: () => void;
   workspaces: DbWorkspace[];
   currentWorkspace: DbWorkspace | null;
   onSelectWorkspace: (workspaceId: string) => void;
@@ -46,6 +47,7 @@ export function Sidebar({
   onOpenTrash,
   activeSection,
   onChangeSection,
+  onOpenPomodoro,
   workspaces,
   currentWorkspace,
   onSelectWorkspace,
@@ -53,6 +55,8 @@ export function Sidebar({
   profile,
   onSignOut,
 }: SidebarProps) {
+  const favoritePages = pages.filter(p => p.isFavorite);
+
   if (isCollapsed) {
     return (
       <div className={cn(
@@ -71,7 +75,7 @@ export function Sidebar({
       "w-60 h-full bg-sidebar border-r border-sidebar-border flex flex-col custom-scrollbar overflow-hidden shrink-0",
       "transition-all duration-200 ease-in-out"
     )}>
-      {/* Header: Logo + Text left, Collapse button right */}
+      {/* Header */}
       <div className="flex items-center justify-between px-3 py-3 border-b border-sidebar-border">
         <div className="flex items-center gap-2 min-w-0">
           <BookOpen className="w-5 h-5 text-primary flex-shrink-0" />
@@ -108,7 +112,7 @@ export function Sidebar({
 
       <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
 
-      {/* Search + StudyFront AI — adjacent, no divider between them */}
+      {/* Search + StudyFront AI + Pomodoro — adjacent, no dividers */}
       <div className="px-2 space-y-0.5">
         <button onClick={onOpenSearch} className="sidebar-item w-full justify-between">
           <div className="flex items-center gap-2">
@@ -125,9 +129,47 @@ export function Sidebar({
           <Sparkles className="w-4 h-4 text-[hsl(var(--notion-icon))]" />
           <span>StudyFront AI</span>
         </button>
+
+        <button
+          onClick={onOpenPomodoro}
+          className="sidebar-item w-full"
+        >
+          <Timer className="w-4 h-4 text-[hsl(var(--notion-icon))]" />
+          <span>Pomodoro</span>
+        </button>
       </div>
 
       <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
+
+      {/* Favorites Section */}
+      {favoritePages.length > 0 && (
+        <>
+          <div className="flex items-center px-3 py-1.5">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Favorites</span>
+          </div>
+          <div className="px-2">
+            {favoritePages.map(page => (
+              <button
+                key={page.id}
+                onClick={() => onSelectPage(page.id)}
+                className={cn(
+                  "sidebar-item w-full",
+                  selectedPageId === page.id && "sidebar-item-active"
+                )}
+              >
+                <Star className="w-3.5 h-3.5 text-primary fill-primary flex-shrink-0" />
+                {page.icon ? (
+                  <span className="text-sm flex-shrink-0">{page.icon}</span>
+                ) : (
+                  <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                )}
+                <span className="flex-1 truncate text-sm">{page.title || 'Untitled'}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
+        </>
+      )}
 
       {/* Pages Section */}
       <div className="flex items-center justify-between px-3 py-1.5">
@@ -168,7 +210,7 @@ export function Sidebar({
 
       <div className="mx-3 my-2 border-t border-[hsl(var(--notion-divider))]" />
 
-      {/* Account Section - ProfilePopover (no standalone sign-out) */}
+      {/* Account */}
       <div className="px-2 pb-2">
         <ProfilePopover profile={profile} onSignOut={onSignOut} />
       </div>
