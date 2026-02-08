@@ -202,49 +202,11 @@ export function usePages(workspaceId?: string) {
       return; // Invalid move
     }
 
-    setPages(prev => {
-      let updated = prev.map(p => 
-        p.id === pageId 
-          ? { ...p, parentId: newParentId, updatedAt: Date.now() } 
-          : p
-      );
-
-      // INVARIANT: Remove page-block from old parent's content
-      const movedPage = prev.find(p => p.id === pageId);
-      const oldParentId = movedPage?.parentId;
-      if (oldParentId) {
-        updated = updated.map(p => {
-          if (p.id === oldParentId) {
-            return {
-              ...p,
-              blocks: p.blocks.filter(b => !(b.type === 'page' && b.content === pageId)),
-              updatedAt: Date.now(),
-            };
-          }
-          return p;
-        });
-      }
-
-      // INVARIANT: Add page-block to new parent's content
-      if (newParentId) {
-        const alreadyHasBlock = updated.find(p => p.id === newParentId)?.blocks.some(b => b.type === 'page' && b.content === pageId);
-        if (!alreadyHasBlock) {
-          updated = updated.map(p => {
-            if (p.id === newParentId) {
-              const pageBlock: Block = { id: uuidv4(), type: 'page', content: pageId };
-              return {
-                ...p,
-                blocks: [...p.blocks, pageBlock],
-                updatedAt: Date.now(),
-              };
-            }
-            return p;
-          });
-        }
-      }
-
-      return updated;
-    });
+    setPages(prev => prev.map(p => 
+      p.id === pageId 
+        ? { ...p, parentId: newParentId, updatedAt: Date.now() } 
+        : p
+    ));
   }, [pages]);
 
   const selectPage = useCallback((pageId: string | null) => {

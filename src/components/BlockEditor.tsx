@@ -1,11 +1,10 @@
 import { useState, useCallback, useEffect, useRef, createRef, forwardRef, useImperativeHandle } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { Plus } from 'lucide-react';
-import { Page, Block, BlockType } from '@/types/models';
+import { Page, Block } from '@/types/models';
 import { createNewBlock, createNewPage } from '@/utils/pageHelpers';
 import { BlockEditorItem, BlockEditorItemRef, BlockTypeMenu } from './BlockEditorItem';
 import { useBlockSelection } from '@/hooks/useBlockSelection';
-import { parseMarkdownToBlocks, looksLikeMarkdown } from '@/utils/markdownParser';
 import { v4 as uuidv4 } from 'uuid';
 
 interface BlockEditorProps {
@@ -81,18 +80,14 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     }
   }, [focusIndex, page.blocks, focusAtEnd]);
 
-  // Handle paste: images and markdown
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
-
-      // Check for images first
       for (let i = 0; i < items.length; i++) {
         if (items[i].type.indexOf('image') !== -1) {
           const file = items[i].getAsFile();
           if (file) {
-            e.preventDefault();
             const reader = new FileReader();
             reader.onload = (event) => {
               const imageUrl = event.target?.result as string;
@@ -100,16 +95,8 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
             };
             reader.readAsDataURL(file);
           }
-          return;
+          break;
         }
-      }
-
-      // Check for markdown text
-      const text = e.clipboardData?.getData('text/plain');
-      if (text && looksLikeMarkdown(text)) {
-        e.preventDefault();
-        const newBlocks = parseMarkdownToBlocks(text);
-        onUpdatePage({ ...page, blocks: [...page.blocks, ...newBlocks] });
       }
     };
     document.addEventListener('paste', handlePaste);
@@ -121,7 +108,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     onUpdatePage({ ...page, blocks: newBlocks });
   }, [page, onUpdatePage]);
 
-  const changeBlockType = useCallback((blockId: string, newType: BlockType) => {
+  const changeBlockType = useCallback((blockId: string, newType: Block['type']) => {
     const newBlocks = page.blocks.map(b => b.id === blockId ? { ...b, type: newType } : b);
     onUpdatePage({ ...page, blocks: newBlocks });
   }, [page, onUpdatePage]);
@@ -150,15 +137,17 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
   const moveBlockToPage = useCallback((blockId: string, targetPageId: string) => {
     const block = page.blocks.find(b => b.id === blockId);
     if (!block) return;
+    // Remove from current page
     const newBlocks = page.blocks.filter(b => b.id !== blockId);
     onUpdatePage({ ...page, blocks: newBlocks });
+    // Add to target page
     const targetPage = pages.find(p => p.id === targetPageId);
     if (targetPage) {
       onUpdatePage({ ...targetPage, blocks: [...targetPage.blocks, block] });
     }
   }, [page, pages, onUpdatePage]);
 
-  const addBlock = useCallback((type: BlockType = 'text', content = '') => {
+  const addBlock = useCallback((type: Block['type'] = 'text', content = '') => {
     if (type === 'page') {
       const newPage = onAddPage(page.id);
       const newBlock = createNewBlock('page', newPage.id);
@@ -172,7 +161,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     setFocusIndex(page.blocks.length);
   }, [page, onUpdatePage, onAddPage]);
 
-  const addBlockAfter = useCallback((index: number, type: BlockType = 'text') => {
+  const addBlockAfter = useCallback((index: number, type: Block['type'] = 'text') => {
     if (type === 'page') {
       const newPage = onAddPage(page.id);
       const newBlock = createNewBlock('page', newPage.id);
@@ -194,10 +183,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     if (index === 0) return;
     const currentBlock = page.blocks[index];
     const prevBlock = page.blocks[index - 1];
-    
-    // Only merge text-compatible blocks
-    const textTypes: BlockType[] = ['text', 'bulleted_list', 'numbered_list', 'to_do', 'heading1', 'heading2', 'heading3', 'quote', 'callout'];
-    if (textTypes.includes(prevBlock.type) && textTypes.includes(currentBlock.type)) {
+    if (prevBlock.type === 'text' && currentBlock.type === 'text') {
       const mergedContent = prevBlock.content + currentBlock.content;
       const newBlocks = page.blocks
         .map((b, i) => i === index - 1 ? { ...b, content: mergedContent } : b)
