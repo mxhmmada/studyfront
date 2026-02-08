@@ -40,11 +40,11 @@ export function useWorkspaces(userId: string | undefined) {
     if (!userId) return;
     setLoading(true);
     
-    const { data, error } = await supabase
-      .from('workspaces')
+    const { data, error } = await (supabase
+      .from('workspaces' as any)
       .select('*')
       .eq('user_id', userId)
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: true }) as any);
 
     if (error) {
       toast.error('Unable to load workspaces. Please try again.');
@@ -52,8 +52,8 @@ export function useWorkspaces(userId: string | undefined) {
       return;
     }
 
-    if (data && data.length > 0) {
-      setWorkspaces(data);
+    if (data && (data as any[]).length > 0) {
+      setWorkspaces(data as DbWorkspace[]);
       // Restore last selected workspace from localStorage
       const savedId = localStorage.getItem(`sf-workspace-${userId}`);
       if (savedId && data.some(w => w.id === savedId)) {
@@ -63,8 +63,8 @@ export function useWorkspaces(userId: string | undefined) {
       }
     } else {
       // Create default workspace for new user
-      const { data: created, error: createError } = await supabase
-        .from('workspaces')
+      const { data: created, error: createError } = await (supabase
+        .from('workspaces' as any) as any)
         .insert({
           user_id: userId,
           name: 'Personal',
@@ -76,8 +76,8 @@ export function useWorkspaces(userId: string | undefined) {
         .single();
       
       if (created) {
-        setWorkspaces([created]);
-        setCurrentWorkspaceId(created.id);
+        setWorkspaces([created as DbWorkspace]);
+        setCurrentWorkspaceId((created as DbWorkspace).id);
       }
       if (createError) {
         toast.error('Unable to create workspace. Please try again.');
@@ -107,8 +107,8 @@ export function useWorkspaces(userId: string | undefined) {
       return null;
     }
 
-    const { data, error } = await supabase
-      .from('workspaces')
+    const { data, error } = await (supabase
+      .from('workspaces' as any) as any)
       .insert({
         user_id: userId,
         name: sanitizedName,
@@ -125,9 +125,9 @@ export function useWorkspaces(userId: string | undefined) {
     }
 
     if (data) {
-      setWorkspaces(prev => [...prev, data]);
-      setCurrentWorkspaceId(data.id);
-      return data;
+      setWorkspaces(prev => [...prev, data as DbWorkspace]);
+      setCurrentWorkspaceId((data as DbWorkspace).id);
+      return data as DbWorkspace;
     }
     return null;
   }, [userId]);

@@ -17,17 +17,17 @@ export function useTabs(userId: string | undefined, defaultWorkspaceId: string |
     if (!userId) return;
     
     const loadTabs = async () => {
-      const { data } = await supabase
-        .from('user_tabs')
+      const { data } = await (supabase
+        .from('user_tabs' as any)
         .select('*')
         .eq('user_id', userId)
-        .maybeSingle();
+        .maybeSingle() as any);
 
-      if (data && Array.isArray(data.tabs) && data.tabs.length > 0) {
-        const loadedTabs = data.tabs as unknown as Tab[];
+      if (data && Array.isArray((data as any).tabs) && (data as any).tabs.length > 0) {
+        const loadedTabs = (data as any).tabs as unknown as Tab[];
         setTabs(loadedTabs);
-        if (data.active_tab_id && loadedTabs.some(t => t.id === data.active_tab_id)) {
-          setActiveTabId(data.active_tab_id);
+        if ((data as any).active_tab_id && loadedTabs.some(t => t.id === (data as any).active_tab_id)) {
+          setActiveTabId((data as any).active_tab_id);
         } else {
           setActiveTabId(loadedTabs[0].id);
         }
@@ -44,8 +44,8 @@ export function useTabs(userId: string | undefined, defaultWorkspaceId: string |
     
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
-      await supabase
-        .from('user_tabs')
+      await (supabase
+        .from('user_tabs' as any) as any)
         .upsert({
           user_id: userId,
           tabs: newTabs as any,

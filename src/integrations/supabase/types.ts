@@ -14,6 +14,68 @@ export type Database = {
   }
   public: {
     Tables: {
+      pages: {
+        Row: {
+          banner: string | null
+          banner_offset_y: number | null
+          blocks: Json
+          created_at: string
+          deleted_at: string | null
+          icon: string | null
+          id: string
+          is_deleted: boolean
+          is_favorite: boolean
+          original_parent_id: string | null
+          parent_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          banner?: string | null
+          banner_offset_y?: number | null
+          blocks?: Json
+          created_at?: string
+          deleted_at?: string | null
+          icon?: string | null
+          id?: string
+          is_deleted?: boolean
+          is_favorite?: boolean
+          original_parent_id?: string | null
+          parent_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          banner?: string | null
+          banner_offset_y?: number | null
+          blocks?: Json
+          created_at?: string
+          deleted_at?: string | null
+          icon?: string | null
+          id?: string
+          is_deleted?: boolean
+          is_favorite?: boolean
+          original_parent_id?: string | null
+          parent_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pages_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -39,6 +101,69 @@ export type Database = {
           email?: string | null
           id?: string
           name?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_tabs: {
+        Row: {
+          active_tab_id: string | null
+          created_at: string
+          id: string
+          tabs: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active_tab_id?: string | null
+          created_at?: string
+          id?: string
+          tabs?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active_tab_id?: string | null
+          created_at?: string
+          id?: string
+          tabs?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      workspaces: {
+        Row: {
+          created_at: string
+          description: string | null
+          icon: string | null
+          id: string
+          institution_icon: string | null
+          name: string
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          institution_icon?: string | null
+          name: string
+          type?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          institution_icon?: string | null
+          name?: string
+          type?: string
           updated_at?: string
           user_id?: string
         }

@@ -89,11 +89,11 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     
     setLoading(true);
     
-    const { data, error } = await supabase
-      .from('pages')
+    const { data, error } = await (supabase
+      .from('pages' as any)
       .select('*')
       .eq('user_id', userId)
-      .eq('workspace_id', workspaceId);
+      .eq('workspace_id', workspaceId) as any);
 
     if (error) {
       toast.error('Unable to load pages. Please try again.');
@@ -140,8 +140,8 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     if (existing) clearTimeout(existing);
 
     const timer = setTimeout(async () => {
-      const { error } = await supabase
-        .from('pages')
+      const { error } = await (supabase
+        .from('pages' as any) as any)
         .update({
           title: sanitizeTitle(page.title),
           icon: sanitizeIcon(page.icon),
@@ -183,7 +183,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     setPages(prev => [...prev, newPage]);
     setSelectedPageId(id);
 
-    supabase.from('pages').insert({
+    (supabase.from('pages' as any) as any).insert({
       id,
       user_id: userId!,
       workspace_id: workspaceId!,
@@ -255,7 +255,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
 
     for (const id of idsToDelete) {
       const page = pagesToTrash.find(p => p.id === id);
-      supabase.from('pages').update({
+      (supabase.from('pages' as any) as any).update({
         is_deleted: true,
         deleted_at: new Date().toISOString(),
         original_parent_id: page?.parentId || null,
@@ -290,7 +290,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
     setPages(prev => [...prev, restoredPage]);
     setSelectedPageId(pageId);
 
-    supabase.from('pages').update({
+    (supabase.from('pages' as any) as any).update({
       is_deleted: false,
       deleted_at: null,
       parent_id: restoredPage.parentId || null,
@@ -304,7 +304,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
 
   const permanentlyDeletePage = useCallback((pageId: string) => {
     setTrashedPages(prev => prev.filter(p => p.id !== pageId));
-    supabase.from('pages').delete().eq('id', pageId).then(({ error }) => {
+    (supabase.from('pages' as any) as any).delete().eq('id', pageId).then(({ error }: any) => {
       if (error) {
         toast.error('Unable to permanently delete page. Please try again.');
       }
@@ -323,7 +323,7 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
       p.id === pageId ? { ...p, parentId: newParentId, updatedAt: Date.now() } : p
     ));
 
-    supabase.from('pages').update({
+    (supabase.from('pages' as any) as any).update({
       parent_id: newParentId,
       updated_at: new Date().toISOString(),
     }).eq('id', pageId).then(({ error }) => {
