@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Page, Block, BlockType } from '@/types/models';
+import { Page, Block } from '@/types/models';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 
@@ -319,81 +319,19 @@ export function useDatabasePages(userId: string | undefined, workspaceId: string
 
     if (newParentId && getAllDescendantIds(pageId).includes(newParentId)) return;
 
-    const movedPage = pages.find(p => p.id === pageId);
-    const oldParentId = movedPage?.parentId;
+    setPages(prev => prev.map(p =>
+      p.id === pageId ? { ...p, parentId: newParentId, updatedAt: Date.now() } : p
+    ));
 
-    setPages(prev => {
-      let updated = prev.map(p =>
-        p.id === pageId ? { ...p, parentId: newParentId, updatedAt: Date.now() } : p
-      );
-
-      // INVARIANT: Remove page-block from old parent
-      if (oldParentId) {
-        updated = updated.map(p => {
-          if (p.id === oldParentId) {
-            return {
-              ...p,
-              blocks: p.blocks.filter(b => !(b.type === 'page' && b.content === pageId)),
-              updatedAt: Date.now(),
-            };
-          }
-          return p;
-        });
-      }
-
-      // INVARIANT: Add page-block to new parent
-      if (newParentId) {
-        const alreadyHasBlock = updated.find(p => p.id === newParentId)?.blocks.some(b => b.type === 'page' && b.content === pageId);
-        if (!alreadyHasBlock) {
-          updated = updated.map(p => {
-            if (p.id === newParentId) {
-              const pageBlock: Block = { id: uuidv4(), type: 'page', content: pageId };
-              return { ...p, blocks: [...p.blocks, pageBlock], updatedAt: Date.now() };
-            }
-            return p;
-          });
-        }
-      }
-
-      return updated;
-    });
-
-    // Persist parent_id change
     (supabase.from('pages' as any) as any).update({
       parent_id: newParentId,
       updated_at: new Date().toISOString(),
-    }).eq('id', pageId).then(({ error }: any) => {
+    }).eq('id', pageId).then(({ error }) => {
       if (error) {
         toast.error('Unable to move page. Please try again.');
       }
     });
-
-    // Persist old parent's blocks
-    if (oldParentId) {
-      const oldParent = pages.find(p => p.id === oldParentId);
-      if (oldParent) {
-        savePageToDb({
-          ...oldParent,
-          blocks: oldParent.blocks.filter(b => !(b.type === 'page' && b.content === pageId)),
-        });
-      }
-    }
-
-    // Persist new parent's blocks
-    if (newParentId) {
-      const newParent = pages.find(p => p.id === newParentId);
-      if (newParent) {
-        const alreadyHasBlock = newParent.blocks.some(b => b.type === 'page' && b.content === pageId);
-        if (!alreadyHasBlock) {
-          const pageBlock: Block = { id: uuidv4(), type: 'page', content: pageId };
-          savePageToDb({
-            ...newParent,
-            blocks: [...newParent.blocks, pageBlock],
-          });
-        }
-      }
-    }
-  }, [pages, savePageToDb]);
+  }, [pages]);
 
   const selectPage = useCallback((pageId: string | null) => {
     setSelectedPageId(pageId);
