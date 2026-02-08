@@ -18,28 +18,34 @@ export function useAuth() {
 
   // Fetch profile for a user
   const fetchProfile = useCallback(async (userId: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (data) {
-      setProfile(data as Profile);
-    } else if (!error || error.code === 'PGRST116') {
-      const { data: userData } = await supabase.auth.getUser();
-      const newProfile = {
-        user_id: userId,
-        name: userData?.user?.user_metadata?.full_name || userData?.user?.email?.split('@')[0] || 'User',
-        email: userData?.user?.email || null,
-        avatar_url: userData?.user?.user_metadata?.avatar_url || null,
-      };
-      const { data: created } = await supabase
+    try {
+      const { data, error } = await supabase
         .from('profiles')
-        .insert(newProfile)
-        .select()
-        .single();
-      if (created) setProfile(created as Profile);
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (data) {
+        setProfile(data as Profile);
+      } else if (!error || error.code === 'PGRST116') {
+        // Profile doesn't exist yet — the DB trigger should have created it,
+        // but create one as a fallback
+        const { data: userData } = await supabase.auth.getUser();
+        const newProfile = {
+          user_id: userId,
+          name: userData?.user?.user_metadata?.full_name || userData?.user?.email?.split('@')[0] || 'User',
+          email: userData?.user?.email || null,
+          avatar_url: userData?.user?.user_metadata?.avatar_url || null,
+        };
+        const { data: created } = await supabase
+          .from('profiles')
+          .insert(newProfile)
+          .select()
+          .single();
+        if (created) setProfile(created as Profile);
+      }
+    } catch (err) {
+      console.error('Error fetching profile:', err);
     }
   }, []);
 
