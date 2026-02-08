@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Type, Heading1, Heading2, Heading3, Quote, Trash2, Copy, ArrowRight, Palette, ChevronRight, Minus, FileText, List, ListOrdered, Code, CheckSquare, MessageSquare, Calculator, ToggleLeft, RefreshCw } from 'lucide-react';
-import { Block, BlockType, Page } from '@/types/models';
+import { Type, Heading1, Heading2, Heading3, Quote, Trash2, Copy, ArrowRight, Palette, ChevronRight, Minus, Image as ImageIcon, FileText, List, ListOrdered, Code } from 'lucide-react';
+import { Block, Page } from '@/types/models';
 import { cn } from '@/lib/utils';
 
 interface BlockOptionsMenuProps {
   block: Block;
-  onChangeType: (type: BlockType) => void;
+  onChangeType: (type: Block['type']) => void;
   onDelete: () => void;
   onDuplicate?: () => void;
   onMoveTo?: (pageId: string) => void;
@@ -36,34 +36,6 @@ const BG_COLORS = [
   { label: 'Purple', value: 'hsl(263, 70%, 93%)', preview: 'bg-purple-100' },
 ];
 
-// Define valid "Turn into" targets - no text→image, no nonsensical transforms
-const getValidTurnIntoOptions = (currentType: BlockType) => {
-  // Text-based blocks can convert between each other
-  const textBasedTypes: { type: BlockType; icon: any; label: string }[] = [
-    { type: 'text', icon: Type, label: 'Text' },
-    { type: 'heading1', icon: Heading1, label: 'Heading 1' },
-    { type: 'heading2', icon: Heading2, label: 'Heading 2' },
-    { type: 'heading3', icon: Heading3, label: 'Heading 3' },
-    { type: 'quote', icon: Quote, label: 'Quote' },
-    { type: 'bulleted_list', icon: List, label: 'Bulleted list' },
-    { type: 'numbered_list', icon: ListOrdered, label: 'Numbered list' },
-    { type: 'to_do', icon: CheckSquare, label: 'To-do list' },
-    { type: 'toggle', icon: ToggleLeft, label: 'Toggle list' },
-    { type: 'code', icon: Code, label: 'Code' },
-    { type: 'callout', icon: MessageSquare, label: 'Callout' },
-    { type: 'toggle_heading1', icon: Heading1, label: 'Toggle Heading 1' },
-    { type: 'toggle_heading2', icon: Heading2, label: 'Toggle Heading 2' },
-    { type: 'toggle_heading3', icon: Heading3, label: 'Toggle Heading 3' },
-  ];
-
-  // Image and page blocks can't be turned into text-based blocks and vice versa
-  if (currentType === 'image' || currentType === 'page' || currentType === 'divider') {
-    return [];
-  }
-
-  return textBasedTypes.filter(t => t.type !== currentType);
-};
-
 export function BlockOptionsMenu({ 
   block, 
   onChangeType, 
@@ -76,9 +48,18 @@ export function BlockOptionsMenu({
 }: BlockOptionsMenuProps) {
   const [activeSubmenu, setActiveSubmenu] = useState<'turnInto' | 'color' | 'moveTo' | null>(null);
 
-  const turnIntoOptions = getValidTurnIntoOptions(block.type);
+  const turnIntoOptions = [
+    { type: 'text' as const, icon: Type, label: 'Text' },
+    { type: 'heading1' as const, icon: Heading1, label: 'Heading 1' },
+    { type: 'heading2' as const, icon: Heading2, label: 'Heading 2' },
+    { type: 'heading3' as const, icon: Heading3, label: 'Heading 3' },
+    { type: 'quote' as const, icon: Quote, label: 'Quote' },
+    { type: 'divider' as const, icon: Minus, label: 'Divider' },
+    { type: 'image' as const, icon: ImageIcon, label: 'Image' },
+    { type: 'page' as const, icon: FileText, label: 'Page' },
+  ];
 
-  const handleChangeType = (type: BlockType) => {
+  const handleChangeType = (type: Block['type']) => {
     onChangeType(type);
     onClose();
   };
@@ -91,42 +72,37 @@ export function BlockOptionsMenu({
       className="absolute left-8 top-0 bg-popover border border-border rounded-xl shadow-xl py-1 z-50 min-w-[220px] animate-fade-in"
       onClick={e => e.stopPropagation()}
     >
-      {/* Turn Into - only show if valid options exist */}
-      {turnIntoOptions.length > 0 && (
-        <div 
-          className="relative"
-          onMouseEnter={() => setActiveSubmenu('turnInto')}
-          onMouseLeave={() => setActiveSubmenu(prev => prev === 'turnInto' ? null : prev)}
-        >
-          <button className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[hsl(var(--notion-hover))] transition-colors">
-            <div className="flex items-center gap-3">
-              <RefreshCw className="w-4 h-4 text-muted-foreground" />
-              <span>Turn into</span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
-          </button>
-          {activeSubmenu === 'turnInto' && (
-            <div className="absolute left-full top-0 ml-1 bg-popover border border-border rounded-xl shadow-xl py-1 min-w-[200px] animate-fade-in max-h-[400px] overflow-y-auto">
-              {turnIntoOptions.map(({ type, icon: Icon, label }) => (
-                <button
-                  key={type}
-                  onClick={() => handleChangeType(type)}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-3 py-2 text-sm transition-colors",
-                    block.type === type ? "bg-primary/10 text-primary" : "hover:bg-[hsl(var(--notion-hover))]"
-                  )}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Turn Into */}
+      <div 
+        className="relative"
+        onMouseEnter={() => setActiveSubmenu('turnInto')}
+        onMouseLeave={() => setActiveSubmenu(prev => prev === 'turnInto' ? null : prev)}
+      >
+        <button className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[hsl(var(--notion-hover))] transition-colors">
+          <span>Turn into</span>
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
+        </button>
+        {activeSubmenu === 'turnInto' && (
+          <div className="absolute left-full top-0 ml-1 bg-popover border border-border rounded-xl shadow-xl py-1 min-w-[180px] animate-fade-in">
+            {turnIntoOptions.map(({ type, icon: Icon, label }) => (
+              <button
+                key={type}
+                onClick={() => handleChangeType(type)}
+                className={cn(
+                  "w-full flex items-center gap-3 px-3 py-2 text-sm transition-colors",
+                  block.type === type ? "bg-primary/10 text-primary" : "hover:bg-[hsl(var(--notion-hover))]"
+                )}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Color */}
-      {onColorChange && block.type !== 'image' && block.type !== 'divider' && (
+      {onColorChange && (
         <div
           className="relative"
           onMouseEnter={() => setActiveSubmenu('color')}
