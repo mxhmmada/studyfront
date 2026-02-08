@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { Page, Block } from '@/types/models';
+import { Page, Block, BlockType } from '@/types/models';
 
 const EMOJI_LIST = ['📝', '📄', '📋', '📌', '📎', '🗒️', '💡', '⭐', '🎯', '📚', '🔖', '💼', '🏠', '🚀', '💻', '🎨'];
 
@@ -11,7 +11,7 @@ export const createNewPage = (parentId?: string): Page => {
   return {
     id: uuidv4(),
     title: '',
-    icon: '', // No icon by default
+    icon: '',
     banner: null,
     parentId: parentId || null,
     blocks: [createNewBlock('text')],
@@ -20,7 +20,7 @@ export const createNewPage = (parentId?: string): Page => {
   };
 };
 
-export const createNewBlock = (type: Block['type'] = 'text', content = ''): Block => {
+export const createNewBlock = (type: BlockType = 'text', content = ''): Block => {
   return {
     id: uuidv4(),
     type,
