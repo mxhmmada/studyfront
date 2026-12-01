@@ -6,6 +6,8 @@ import { createNewBlock, createNewPage } from '@/utils/pageHelpers';
 import { BlockEditorItem, BlockEditorItemRef, BlockTypeMenu } from './BlockEditorItem';
 import { useBlockSelection } from '@/hooks/useBlockSelection';
 import { v4 as uuidv4 } from 'uuid';
+import { toast } from 'sonner';
+import { uploadPageImage } from '@/utils/imageStorage';
 
 interface BlockEditorProps {
   page: Page;
@@ -80,20 +82,33 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     }
   }, [focusIndex, page.blocks, focusAtEnd]);
 
+  // Always points at the latest addBlock, so an image that finishes uploading
+  // is added to the page as it is now, not as it was when the paste happened.
+  const addBlockRef = useRef<(type?: Block['type'], content?: string) => void>(() => {});
+
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
+      // Only handle pastes aimed at this page, not at search boxes, dialogs, etc.
+      const target = e.target as Node | null;
+      const inEditor = !!target && !!containerRef.current?.contains(target);
+      if (!inEditor && target !== document.body) return;
+
       const items = e.clipboardData?.items;
       if (!items) return;
       for (let i = 0; i < items.length; i++) {
         if (items[i].type.indexOf('image') !== -1) {
           const file = items[i].getAsFile();
           if (file) {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-              const imageUrl = event.target?.result as string;
-              addBlock('image', imageUrl);
-            };
-            reader.readAsDataURL(file);
+            e.preventDefault();
+            const toastId = toast.loading('Uploading image...');
+            uploadPageImage(file)
+              .then(ref => {
+                addBlockRef.current('image', ref);
+                toast.dismiss(toastId);
+              })
+              .catch(err => {
+                toast.error(err instanceof Error ? err.message : 'Unable to upload image. Please try again.', { id: toastId });
+              });
           }
           break;
         }
@@ -101,7 +116,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     };
     document.addEventListener('paste', handlePaste);
     return () => document.removeEventListener('paste', handlePaste);
-  }, [page]);
+  }, []);
 
   const updateBlock = useCallback((updatedBlock: Block) => {
     const newBlocks = page.blocks.map(b => b.id === updatedBlock.id ? updatedBlock : b);
@@ -160,6 +175,7 @@ export const BlockEditor = forwardRef<BlockEditorRef, BlockEditorProps>(({ page,
     onUpdatePage({ ...page, blocks: [...page.blocks, newBlock] });
     setFocusIndex(page.blocks.length);
   }, [page, onUpdatePage, onAddPage]);
+  addBlockRef.current = addBlock;
 
   const addBlockAfter = useCallback((index: number, type: Block['type'] = 'text') => {
     if (type === 'page') {

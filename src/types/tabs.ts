@@ -2,7 +2,7 @@ export type SidebarSection = 'notes' | 'ai';
 export type NotesSubSection = 'overview' | 'notes' | 'practice' | 'exams' | 'coming-soon';
 export type MainView = 'content' | 'trash';
 
-export type TabType = 'page' | 'ai' | 'section';
+export type TabType = 'page' | 'ai' | 'section' | 'pomodoro';
 
 export interface Tab {
   id: string;

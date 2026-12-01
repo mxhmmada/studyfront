@@ -12,19 +12,43 @@ export function useTabs(userId: string | undefined, defaultWorkspaceId: string |
 
   const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
 
-  // Load tabs from database on mount
+  // Tabs saved before the Pomodoro tab had its own type were plain section
+  // tabs labelled "Pomodoro"; give them the proper type.
+  const normalizeTabs = (raw: Tab[]): Tab[] =>
+    raw.map(t => (t.type === 'section' && t.label === 'Pomodoro' && !t.selectedPageId
+      ? { ...t, type: 'pomodoro' as const }
+      : t));
+
+  // Load tabs from the database whenever the signed-in user changes. The tabs
+  // are reset first so one account's tabs (and page titles) never carry over
+  // to the next account that signs in on the same browser.
+  const [saveEnabled, setSaveEnabled] = useState(false);
+
   useEffect(() => {
+    const freshTab = createTab(null, 'New Tab', { type: 'section', icon: '' });
+    setTabs([freshTab]);
+    setActiveTabId(freshTab.id);
+    setLoaded(false);
+    setSaveEnabled(false);
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+
     if (!userId) return;
-    
+
+    let cancelled = false;
     const loadTabs = async () => {
-      const { data } = await (supabase
+      const { data, error } = await (supabase
         .from('user_tabs' as any)
         .select('*')
         .eq('user_id', userId)
         .maybeSingle() as any);
 
-      if (data && Array.isArray((data as any).tabs) && (data as any).tabs.length > 0) {
-        const loadedTabs = (data as any).tabs as unknown as Tab[];
+      if (cancelled) return;
+
+      if (!error && data && Array.isArray((data as any).tabs) && (data as any).tabs.length > 0) {
+        const loadedTabs = normalizeTabs((data as any).tabs as unknown as Tab[]);
         setTabs(loadedTabs);
         if ((data as any).active_tab_id && loadedTabs.some(t => t.id === (data as any).active_tab_id)) {
           setActiveTabId((data as any).active_tab_id);
@@ -32,10 +56,16 @@ export function useTabs(userId: string | undefined, defaultWorkspaceId: string |
           setActiveTabId(loadedTabs[0].id);
         }
       }
+      // If loading failed, keep working with a fresh tab but don't save it,
+      // or it would overwrite the user's saved tabs.
+      setSaveEnabled(!error);
       setLoaded(true);
     };
-    
+
     loadTabs();
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   // Save tabs to database (debounced)
@@ -56,9 +86,9 @@ export function useTabs(userId: string | undefined, defaultWorkspaceId: string |
 
   // Auto-save whenever tabs or activeTabId change
   useEffect(() => {
-    if (!loaded || !userId) return;
+    if (!loaded || !saveEnabled || !userId) return;
     saveTabsToDb(tabs, activeTabId);
-  }, [tabs, activeTabId, loaded, userId, saveTabsToDb]);
+  }, [tabs, activeTabId, loaded, saveEnabled, userId, saveTabsToDb]);
 
   const addTab = useCallback((workspaceId: string | null, label: string, opts?: { type?: TabType; icon?: string; selectedPageId?: string | null; section?: SidebarSection }) => {
     const newTab = createTab(workspaceId, label, opts);

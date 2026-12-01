@@ -204,12 +204,12 @@ const Index = () => {
   };
 
   const handleOpenPomodoro = () => {
-    const existing = tabs.find(t => t.label === 'Pomodoro');
+    const existing = tabs.find(t => t.type === 'pomodoro');
     if (existing) {
       switchTab(existing.id);
     } else {
       addTab(effectiveWorkspaceId, 'Pomodoro', {
-        type: 'section',
+        type: 'pomodoro',
         icon: '⏱️',
       });
     }
@@ -220,7 +220,7 @@ const Index = () => {
     ? pages.find(p => p.id === activeTab.selectedPageId) || null
     : null;
 
-  const isPomodoro = activeTab.label === 'Pomodoro';
+  const isPomodoro = activeTab.type === 'pomodoro';
 
   const renderMainContent = () => {
     if (activeTab.mainView === 'trash') {
@@ -252,13 +252,7 @@ const Index = () => {
             page={page}
             pages={pages}
             onUpdatePage={handleUpdatePage}
-            onAddPage={(parentId) => {
-              if (parentId) {
-                handleAddSubpage(parentId);
-                return pages[pages.length - 1];
-              }
-              return addPage();
-            }}
+            onAddPage={(parentId) => addPage(parentId)}
             onNavigateToPage={handleSelectPage}
           />
         );
@@ -277,13 +271,7 @@ const Index = () => {
           page={selectedPage}
           pages={pages}
           onUpdatePage={handleUpdatePage}
-          onAddPage={(parentId) => {
-            if (parentId) {
-              handleAddSubpage(parentId);
-              return pages[pages.length - 1];
-            }
-            return addPage();
-          }}
+          onAddPage={(parentId) => addPage(parentId)}
           onNavigateToPage={handleSelectPage}
         />
       );
